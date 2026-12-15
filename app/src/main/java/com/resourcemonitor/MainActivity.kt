@@ -42,19 +42,6 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        output = TextView(this).apply {
-            textSize = 17f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 32, 32, 32)
-        }
-
-        setContentView(output)
-    }
-
     override fun onResume() {
         super.onResume()
 
@@ -83,6 +70,19 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         cpuExecutor.shutdownNow()
         super.onDestroy()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        output = TextView(this).apply {
+            textSize = 17f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
+
+        setContentView(output)
     }
 
     private fun updateDisplay() {
@@ -124,7 +124,8 @@ class MainActivity : Activity() {
             Available: ${ram.availableMb} MB
             Total: ${ram.totalMb} MB
             ────────────────────
-            Thermal zones: ${thermal.readings.size}
+            Thermal zones: ${thermal.totalZones}
+            Readable sensors: ${thermal.readings.size}
             Refresh: 1 second
         """.trimIndent()
     }

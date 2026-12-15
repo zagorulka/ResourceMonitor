@@ -10,7 +10,8 @@ data class ThermalReading(
 data class ThermalSnapshot(
     val readings: List<ThermalReading>,
     val maxCpuTemperature: Float?,
-    val maxGpuTemperature: Float?
+    val maxGpuTemperature: Float?,
+    val totalZones: Int
 )
 
 class ThermalMonitor {
@@ -19,13 +20,17 @@ class ThermalMonitor {
 
     fun readSnapshot(): ThermalSnapshot {
         val zones = thermalPath.listFiles()
-            ?: return ThermalSnapshot(emptyList(), null, null)
+            ?: return ThermalSnapshot(emptyList(), null, null, 0)
+
+        val thermalZones = zones.filter {
+            it.isDirectory && Regex("thermal_zone\\d+").matches(it.name)
+        }
 
         val readings = mutableListOf<ThermalReading>()
         var maxCpu: Float? = null
         var maxGpu: Float? = null
 
-        for (zone in zones) {
+        for (zone in thermalZones) {
             try {
                 val typeFile = File(zone, "type")
                 val tempFile = File(zone, "temp")
@@ -67,7 +72,12 @@ class ThermalMonitor {
             }
         }
 
-        return ThermalSnapshot(readings, maxCpu, maxGpu)
+        return ThermalSnapshot(
+            readings,
+            maxCpu,
+            maxGpu,
+            thermalZones.size
+        )
     }
 
     fun readAll(): List<ThermalReading> = readSnapshot().readings
