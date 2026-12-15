@@ -1,40 +1,52 @@
 package com.resourcemonitor.monitor
 
-import java.io.File
-
 class CpuMonitor {
 
     private var previousTotal: Long? = null
     private var previousIdle: Long = 0L
 
-    var status: String = "Ожидание первого замера"
+    var status: String = "Ожидание root-доступа"
         private set
 
     fun readUsage(): Float? {
         return try {
-            val line = File("/proc/stat")
+            val process = ProcessBuilder(
+                "su", "-c", "cat /proc/stat"
+            ).redirectErrorStream(true).start()
+
+            val output = process.inputStream
                 .bufferedReader()
-                .use { it.readLine() }
-                ?: run {
-                    status = "Нет данных /proc/stat"
-                    return null
-                }
+                .use { it.readText() }
 
-            val parts = line.trim().split(Regex("\\s+"))
+            val exitCode = process.waitFor()
 
-            if (parts.size < 9 || parts[0] != "cpu") {
-                status = "Неизвестный формат /proc/stat"
+            if (exitCode != 0) {
+                status = "Ошибка root: код $exitCode"
                 return null
             }
 
-            val values = parts.drop(1)
-                .take(8)
+            val line = output.lineSequence()
+                .firstOrNull { it.startsWith("cpu ") }
+                ?: run {
+                    status = "Нет данных CPU"
+                    return null
+                }
+
+            val values = line.trim()
+                .split(Regex("\\s+"))
+                .drop(1)
                 .map { it.toLong() }
+
+            if (values.size < 5) {
+                status = "Некорректные данные CPU"
+                return null
+            }
 
             val total = values.sum()
             val idle = values[3] + values[4]
 
             val oldTotal = previousTotal
+            val oldIdle = previousIdle
 
             previousTotal = total
             previousIdle = idle
@@ -45,14 +57,14 @@ class CpuMonitor {
             }
 
             val totalDelta = total - oldTotal
-            val idleDelta = idle - previousIdle
+            val idleDelta = idle - oldIdle
 
-            if (totalDelta <= 0) {
-                status = "Нет изменения счётчиков CPU"
+            if (totalDelta <= 0 || idleDelta < 0) {
+                status = "Некорректная разница счётчиков"
                 return null
             }
 
-            status = "Работает"
+            status = "Root: активен"
 
             ((totalDelta - idleDelta).toFloat() /
                 totalDelta * 100f).coerceIn(0f, 100f)
