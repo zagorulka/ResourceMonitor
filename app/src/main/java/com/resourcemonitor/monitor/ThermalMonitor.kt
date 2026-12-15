@@ -7,26 +7,36 @@ data class ThermalReading(
     val temperature: Float
 )
 
+data class ThermalSnapshot(
+    val readings: List<ThermalReading>,
+    val maxCpuTemperature: Float?,
+    val maxGpuTemperature: Float?
+)
+
 class ThermalMonitor {
 
     private val thermalPath = File("/sys/class/thermal")
 
-    fun readAll(): List<ThermalReading> {
+    fun readSnapshot(): ThermalSnapshot {
         val zones = thermalPath.listFiles()
-            ?: return emptyList()
+            ?: return ThermalSnapshot(emptyList(), null, null)
 
-        return zones.mapNotNull { zone ->
+        val readings = mutableListOf<ThermalReading>()
+        var maxCpu: Float? = null
+        var maxGpu: Float? = null
+
+        for (zone in zones) {
             try {
                 val typeFile = File(zone, "type")
                 val tempFile = File(zone, "temp")
 
                 if (!typeFile.canRead() || !tempFile.canRead()) {
-                    return@mapNotNull null
+                    continue
                 }
 
                 val name = typeFile.readText().trim()
                 val raw = tempFile.readText().trim().toFloatOrNull()
-                    ?: return@mapNotNull null
+                    ?: continue
 
                 val temperature = if (raw >= 1000f) {
                     raw / 1000f
@@ -35,25 +45,34 @@ class ThermalMonitor {
                 }
 
                 if (temperature !in -20f..150f) {
-                    return@mapNotNull null
+                    continue
                 }
 
-                ThermalReading(name, temperature)
+                readings.add(ThermalReading(name, temperature))
+
+                if (name.startsWith("cpu-") && name.endsWith("-usr")) {
+                    if (maxCpu == null || temperature > maxCpu) {
+                        maxCpu = temperature
+                    }
+                }
+
+                if (name.startsWith("gpuss-") && name.endsWith("-usr")) {
+                    if (maxGpu == null || temperature > maxGpu) {
+                        maxGpu = temperature
+                    }
+                }
+
             } catch (_: Exception) {
-                null
+                continue
             }
         }
+
+        return ThermalSnapshot(readings, maxCpu, maxGpu)
     }
 
-    fun maxCpuTemperature(): Float? =
-        readAll()
-            .filter { it.name.startsWith("cpu-") &&
-                it.name.endsWith("-usr") }
-            .maxOfOrNull { it.temperature }
+    fun readAll(): List<ThermalReading> = readSnapshot().readings
 
-    fun maxGpuTemperature(): Float? =
-        readAll()
-            .filter { it.name.startsWith("gpuss-") &&
-                it.name.endsWith("-usr") }
-            .maxOfOrNull { it.temperature }
+    fun maxCpuTemperature(): Float? = readSnapshot().maxCpuTemperature
+
+    fun maxGpuTemperature(): Float? = readSnapshot().maxGpuTemperature
 }

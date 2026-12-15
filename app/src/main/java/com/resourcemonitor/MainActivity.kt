@@ -87,21 +87,10 @@ class MainActivity : Activity() {
     }
 
     private fun updateDisplay() {
-        val thermal = thermalMonitor.readAll()
+        val thermal = thermalMonitor.readSnapshot()
 
-        val cpuTemp = thermal
-            .filter {
-                it.name.startsWith("cpu-") &&
-                it.name.endsWith("-usr")
-            }
-            .maxOfOrNull { it.temperature }
-
-        val gpuTemp = thermal
-            .filter {
-                it.name.startsWith("gpuss-") &&
-                it.name.endsWith("-usr")
-            }
-            .maxOfOrNull { it.temperature }
+        val cpuTemp = thermal.maxCpuTemperature
+        val gpuTemp = thermal.maxGpuTemperature
 
         val batteryTemp = batteryMonitor.readTemperature()
         val ram = ramMonitor.read()
@@ -136,7 +125,7 @@ class MainActivity : Activity() {
             Available: ${ram.availableMb} MB
             Total: ${ram.totalMb} MB
             ────────────────────
-            Thermal zones: ${thermal.size}
+            Thermal zones: ${thermal.readings.size}
             Refresh: 1 second
         """.trimIndent()
     }
