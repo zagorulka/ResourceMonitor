@@ -126,6 +126,9 @@ class MainActivity : Activity() {
             ────────────────────
             Thermal zones: ${thermal.totalZones}
             Readable sensors: ${thermal.readings.size}
+            Read errors: ${thermal.readErrors}
+            Invalid values: ${thermal.invalidValues}
+            Skipped zones: ${thermal.skippedZones}
             Refresh: 1 second
         """.trimIndent()
     }
