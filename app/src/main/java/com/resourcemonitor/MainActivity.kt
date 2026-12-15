@@ -97,7 +97,7 @@ class MainActivity : Activity() {
 
             CPU
             Temperature: ${temperature(cpuTemp)}
-            Load: ${percentage(cpuUsage)}
+            Load: ${percentage(cpuUsage)}\n            Status: ${cpuMonitor.status}
 
             GPU
             Temperature: ${temperature(gpuTemp)}

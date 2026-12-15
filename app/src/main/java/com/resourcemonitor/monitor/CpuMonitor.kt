@@ -4,44 +4,61 @@ import java.io.File
 
 class CpuMonitor {
 
-    private var previousTotal = 0L
-    private var previousIdle = 0L
+    private var previousTotal: Long? = null
+    private var previousIdle: Long = 0L
+
+    var status: String = "Ожидание первого замера"
+        private set
 
     fun readUsage(): Float? {
         return try {
             val line = File("/proc/stat")
                 .bufferedReader()
                 .use { it.readLine() }
-                ?: return null
+                ?: run {
+                    status = "Нет данных /proc/stat"
+                    return null
+                }
 
-            val values = line.trim()
-                .split(Regex("\\s+"))
-                .drop(1)
+            val parts = line.trim().split(Regex("\\s+"))
+
+            if (parts.size < 9 || parts[0] != "cpu") {
+                status = "Неизвестный формат /proc/stat"
+                return null
+            }
+
+            val values = parts.drop(1)
+                .take(8)
                 .map { it.toLong() }
-
-            if (values.size < 5) return null
 
             val total = values.sum()
             val idle = values[3] + values[4]
 
-            if (previousTotal == 0L) {
-                previousTotal = total
-                previousIdle = idle
-                return null
-            }
-
-            val totalDelta = total - previousTotal
-            val idleDelta = idle - previousIdle
+            val oldTotal = previousTotal
 
             previousTotal = total
             previousIdle = idle
 
-            if (totalDelta <= 0) return null
+            if (oldTotal == null) {
+                status = "Первый замер получен"
+                return null
+            }
+
+            val totalDelta = total - oldTotal
+            val idleDelta = idle - previousIdle
+
+            if (totalDelta <= 0) {
+                status = "Нет изменения счётчиков CPU"
+                return null
+            }
+
+            status = "Работает"
 
             ((totalDelta - idleDelta).toFloat() /
                 totalDelta * 100f).coerceIn(0f, 100f)
 
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            status = "Ошибка: ${e.javaClass.simpleName}"
             null
         }
     }
