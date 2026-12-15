@@ -9,12 +9,20 @@ import android.view.Gravity
 import android.widget.TextView
 import com.resourcemonitor.monitor.*
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 class MainActivity : Activity() {
 
     private lateinit var output: TextView
-
     private val handler = Handler(Looper.getMainLooper())
+
+    private val cpuExecutor = Executors.newSingleThreadScheduledExecutor()
+    private var cpuFuture: ScheduledFuture<*>? = null
+
+    private var cpuUsage: Float? = null
+    private var cpuStatus = "Ожидание..."
 
     private val batteryMonitor by lazy {
         BatteryMonitor(this)
@@ -49,13 +57,33 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+
         handler.removeCallbacks(updateTask)
         handler.post(updateTask)
+
+        cpuFuture?.cancel(false)
+        cpuFuture = cpuExecutor.scheduleAtFixedRate({
+            val usage = cpuMonitor.readUsage()
+            val status = cpuMonitor.status
+
+            handler.post {
+                cpuUsage = usage
+                cpuStatus = status
+                updateDisplay()
+            }
+        }, 0, 1, TimeUnit.SECONDS)
     }
 
     override fun onPause() {
         handler.removeCallbacks(updateTask)
+        cpuFuture?.cancel(false)
+        cpuFuture = null
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        cpuExecutor.shutdownNow()
+        super.onDestroy()
     }
 
     private fun updateDisplay() {
@@ -76,7 +104,6 @@ class MainActivity : Activity() {
             .maxOfOrNull { it.temperature }
 
         val batteryTemp = batteryMonitor.readTemperature()
-        val cpuUsage = cpuMonitor.readUsage()
         val ram = ramMonitor.read()
 
         fun temperature(value: Float?): String =
@@ -92,12 +119,11 @@ class MainActivity : Activity() {
         output.text = """
             RESOURCE MONITOR
             Version 0.2.0
-
             ────────────────────
-
             CPU
             Temperature: ${temperature(cpuTemp)}
-            Load: ${percentage(cpuUsage)}\n            Status: ${cpuMonitor.status}
+            Load: ${percentage(cpuUsage)}
+            Status: $cpuStatus
 
             GPU
             Temperature: ${temperature(gpuTemp)}
@@ -109,9 +135,7 @@ class MainActivity : Activity() {
             Used: ${ram.usedMb} MB
             Available: ${ram.availableMb} MB
             Total: ${ram.totalMb} MB
-
             ────────────────────
-
             Thermal zones: ${thermal.size}
             Refresh: 1 second
         """.trimIndent()
