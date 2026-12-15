@@ -1,5 +1,7 @@
 package com.resourcemonitor.monitor
 
+import java.util.concurrent.TimeUnit
+
 class CpuMonitor {
 
     private var previousTotal: Long? = null
@@ -14,14 +16,20 @@ class CpuMonitor {
                 "su", "-c", "cat /proc/stat"
             ).redirectErrorStream(true).start()
 
+            val finished = process.waitFor(2, TimeUnit.SECONDS)
+
+            if (!finished) {
+                process.destroyForcibly()
+                status = "Тайм-аут root (2 сек.)"
+                return null
+            }
+
             val output = process.inputStream
                 .bufferedReader()
                 .use { it.readText() }
 
-            val exitCode = process.waitFor()
-
-            if (exitCode != 0) {
-                status = "Ошибка root: код $exitCode"
+            if (process.exitValue() != 0) {
+                status = "Ошибка root: код ${process.exitValue()}"
                 return null
             }
 
@@ -35,9 +43,10 @@ class CpuMonitor {
             val values = line.trim()
                 .split(Regex("\\s+"))
                 .drop(1)
+                .take(8)
                 .map { it.toLong() }
 
-            if (values.size < 5) {
+            if (values.size < 8) {
                 status = "Некорректные данные CPU"
                 return null
             }
