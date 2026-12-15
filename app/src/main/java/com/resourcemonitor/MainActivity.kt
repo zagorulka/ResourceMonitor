@@ -69,7 +69,6 @@ class MainActivity : Activity() {
             handler.post {
                 cpuUsage = usage
                 cpuStatus = status
-                updateDisplay()
             }
         }, 0, 1, TimeUnit.SECONDS)
     }
