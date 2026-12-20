@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.HardwarePropertiesManager
 
-class HardwareCpuTest(context: Context) {
+class HardwareCpuTest(private val context: Context) {
 
     fun run(): String {
         if (Build.VERSION.SDK_INT < 24) {
@@ -21,9 +21,9 @@ class HardwareCpuTest(context: Context) {
             if (usages.isNullOrEmpty()) {
                 "Hardware API: пустой результат"
             } else {
-                usages.joinToString("\n") { usage ->
-                    "CPU ${usage.name}: ${usage.active} / ${usage.total}"
-                }
+                usages.mapIndexed { index, usage ->
+                    "CPU $index: ${usage.active} / ${usage.total}"
+                }.joinToString("\n")
             }
         } catch (e: SecurityException) {
             "Hardware API: SecurityException"
