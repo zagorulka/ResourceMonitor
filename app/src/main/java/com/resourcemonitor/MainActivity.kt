@@ -23,6 +23,7 @@ class MainActivity : Activity() {
 
     private var cpuUsage: Float? = null
     private var cpuStatus = "Ожидание..."
+    private var hardwareCpuTestResult = "Проверка..."
 
     private val batteryMonitor by lazy {
         BatteryMonitor(this)
@@ -40,6 +41,27 @@ class MainActivity : Activity() {
             updateDisplay()
             handler.postDelayed(this, 1000)
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        output = TextView(this).apply {
+            textSize = 17f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(32, 32, 32, 32)
+        }
+
+        setContentView(output)
+
+        Thread {
+            val result = HardwareCpuTest(this).run()
+            handler.post {
+                hardwareCpuTestResult = result
+                updateDisplay()
+            }
+        }.start()
     }
 
     override fun onResume() {
@@ -72,19 +94,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        output = TextView(this).apply {
-            textSize = 17f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 32, 32, 32)
-        }
-
-        setContentView(output)
-    }
-
     private fun updateDisplay() {
         val thermal = thermalMonitor.readSnapshot()
 
@@ -112,6 +121,7 @@ class MainActivity : Activity() {
             Temperature: ${temperature(cpuTemp)}
             Load: ${percentage(cpuUsage)}
             Status: $cpuStatus
+            Hardware API: $hardwareCpuTestResult
 
             GPU
             Temperature: ${temperature(gpuTemp)}
