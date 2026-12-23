@@ -11,8 +11,13 @@
 
         <activity
             android:name=".SettingsActivity"
-            android:exported="false"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <activity
             android:name=".MainActivity"
@@ -32,6 +37,19 @@
                 android:value="User-requested floating resource monitor" />
         </service>
 
-    </application>
+        <service
+            android:name=".OverlayTileService"
+            android:label="Resource Monitor"
+            android:icon="@android:drawable/ic_menu_view"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
 
+    </application>
 </manifest>

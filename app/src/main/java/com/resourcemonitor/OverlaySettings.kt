@@ -7,6 +7,11 @@ object OverlaySettings {
 
     fun isLocked(c: Context) = prefs(c).getBoolean("locked", false)
     fun isHorizontal(c: Context) = prefs(c).getBoolean("horizontal", false)
+    fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
+
+    fun setEnabled(c: Context, enabled: Boolean) {
+        prefs(c).edit().putBoolean("enabled", enabled).apply()
+    }
 
     fun setLocked(c: Context, locked: Boolean) {
         prefs(c).edit().putBoolean("locked", locked).apply()

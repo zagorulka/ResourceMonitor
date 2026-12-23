@@ -77,6 +77,7 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        OverlaySettings.setEnabled(this, true)
         startMonitorNotification()
         createOverlay()
 
@@ -427,6 +428,7 @@ class OverlayService : Service() {
     }
 
     override fun onDestroy() {
+        OverlaySettings.setEnabled(this, false)
         serviceDestroyed = true
         executor.shutdownNow()
         handler.removeCallbacksAndMessages(null)
