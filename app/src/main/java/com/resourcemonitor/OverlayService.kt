@@ -4,7 +4,6 @@ import android.app.Service
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -17,44 +16,69 @@ import android.os.Looper
 import android.content.pm.ServiceInfo
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.resourcemonitor.monitor.*
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class OverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var panel: LinearLayout
     private lateinit var params: WindowManager.LayoutParams
+    private lateinit var readings: TextView
 
     private val handler = Handler(Looper.getMainLooper())
+    private val executor = Executors.newSingleThreadScheduledExecutor()
 
-    private val thermalMonitor = ThermalMonitor()
     private val batteryMonitor by lazy { BatteryMonitor(this) }
     private val ramMonitor by lazy { RamMonitor(this) }
 
-    private lateinit var readings: TextView
+    private data class Sensor(
+        val file: File,
+        val isCpu: Boolean
+    )
+
+    private data class MonitorData(
+        val cpu: Float?,
+        val gpu: Float?,
+        val battery: Float?,
+        val ram: RamReading
+    )
+
+    private var sensors: List<Sensor> = emptyList()
+    @Volatile private var serviceDestroyed = false
 
     private var initialX = 0
     private var initialY = 0
     private var initialTouchX = 0f
     private var initialTouchY = 0f
 
-    private val updateTask = object : Runnable {
-        override fun run() {
-            updateReadings()
-            handler.postDelayed(this, 1000)
-        }
-    }
+    private var pendingX = 0
+    private var pendingY = 0
+    private var framePending = false
 
     override fun onCreate() {
         super.onCreate()
         startMonitorNotification()
         createOverlay()
-        handler.post(updateTask)
+
+        executor.execute {
+            discoverSensors()
+            readMonitorData()
+        }
+
+        executor.scheduleWithFixedDelay(
+            { readMonitorData() },
+            1,
+            1,
+            TimeUnit.SECONDS
+        )
     }
 
     override fun onStartCommand(
@@ -90,6 +114,90 @@ class OverlayService : Service() {
             )
         } else {
             startForeground(1, notification)
+        }
+    }
+
+    private fun discoverSensors() {
+        val zones = File("/sys/class/thermal").listFiles()
+            ?: return
+
+        sensors = zones.mapNotNull { zone ->
+            if (!zone.isDirectory ||
+                !Regex("thermal_zone\\d+").matches(zone.name)
+            ) return@mapNotNull null
+
+            try {
+                val name = File(zone, "type").readText().trim()
+
+                when {
+                    name.startsWith("cpu-") &&
+                        name.endsWith("-usr") ->
+                        Sensor(File(zone, "temp"), true)
+
+                    name.startsWith("gpuss-") &&
+                        name.endsWith("-usr") ->
+                        Sensor(File(zone, "temp"), false)
+
+                    else -> null
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private fun readTemperature(file: File): Float? {
+        return try {
+            val raw = file.readText().trim().toFloatOrNull()
+                ?: return null
+
+            val value = if (raw >= 1000f) raw / 1000f else raw
+
+            value.takeIf { it in -20f..150f }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun readMonitorData() {
+        var cpu: Float? = null
+        var gpu: Float? = null
+
+        for (sensor in sensors) {
+            val value = readTemperature(sensor.file) ?: continue
+
+            if (sensor.isCpu) {
+                if (cpu == null || value > cpu) cpu = value
+            } else {
+                if (gpu == null || value > gpu) gpu = value
+            }
+        }
+
+        val data = try {
+            MonitorData(
+                cpu,
+                gpu,
+                batteryMonitor.readTemperature(),
+                ramMonitor.read()
+            )
+        } catch (_: Exception) {
+            return
+        }
+
+        handler.post {
+            if (!::readings.isInitialized || serviceDestroyed) return@post
+
+            fun temp(value: Float?): String =
+                value?.let {
+                    String.format(Locale.US, "%.1f °C", it)
+                } ?: "Недоступно"
+
+            readings.text = """
+                CPU:     ${temp(data.cpu)}
+                GPU:     ${temp(data.gpu)}
+                Battery: ${temp(data.battery)}
+                RAM:     ${data.ram.usedMb} / ${data.ram.totalMb} MB
+            """.trimIndent()
         }
     }
 
@@ -162,9 +270,22 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    params.x = initialX + (event.rawX - initialTouchX).toInt()
-                    params.y = initialY + (event.rawY - initialTouchY).toInt()
-                    windowManager.updateViewLayout(panel, params)
+                    pendingX = initialX +
+                        (event.rawX - initialTouchX).toInt()
+                    pendingY = initialY +
+                        (event.rawY - initialTouchY).toInt()
+
+                    if (!framePending) {
+                        framePending = true
+                        panel.postOnAnimation {
+                            framePending = false
+                            if (panel.isAttachedToWindow) {
+                                params.x = pendingX
+                                params.y = pendingY
+                                windowManager.updateViewLayout(panel, params)
+                            }
+                        }
+                    }
                     true
                 }
 
@@ -175,25 +296,10 @@ class OverlayService : Service() {
         windowManager.addView(panel, params)
     }
 
-    private fun updateReadings() {
-        val thermal = thermalMonitor.readSnapshot()
-        val battery = batteryMonitor.readTemperature()
-        val ram = ramMonitor.read()
-
-        fun temp(value: Float?): String =
-            value?.let { "%.1f °C".format(java.util.Locale.US, it) }
-                ?: "Недоступно"
-
-        readings.text = """
-            CPU:     ${temp(thermal.maxCpuTemperature)}
-            GPU:     ${temp(thermal.maxGpuTemperature)}
-            Battery: ${temp(battery)}
-            RAM:     ${ram.usedMb} / ${ram.totalMb} MB
-        """.trimIndent()
-    }
-
     override fun onDestroy() {
-        handler.removeCallbacks(updateTask)
+        serviceDestroyed = true
+        executor.shutdownNow()
+        handler.removeCallbacksAndMessages(null)
 
         if (::panel.isInitialized && panel.isAttachedToWindow) {
             windowManager.removeView(panel)
