@@ -6,7 +6,13 @@ import android.os.Handler
 import android.os.Looper
 import android.graphics.Typeface
 import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import com.resourcemonitor.monitor.*
 import java.util.Locale
 
@@ -15,15 +21,9 @@ class MainActivity : Activity() {
     private lateinit var output: TextView
     private val handler = Handler(Looper.getMainLooper())
 
-    private val batteryMonitor by lazy {
-        BatteryMonitor(this)
-    }
-
+    private val batteryMonitor by lazy { BatteryMonitor(this) }
     private val thermalMonitor = ThermalMonitor()
-
-    private val ramMonitor by lazy {
-        RamMonitor(this)
-    }
+    private val ramMonitor by lazy { RamMonitor(this) }
 
     private val updateTask = object : Runnable {
         override fun run() {
@@ -35,14 +35,55 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        output = TextView(this).apply {
-            textSize = 17f
-            typeface = Typeface.MONOSPACE
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(32, 32, 32, 32)
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 24, 24, 24)
         }
 
-        setContentView(output)
+        val startButton = Button(this).apply {
+            text = "Запустить плавающий монитор"
+            setOnClickListener {
+                if (Settings.canDrawOverlays(this@MainActivity)) {
+                    val intent = Intent(
+                        this@MainActivity,
+                        OverlayService::class.java
+                    )
+                    startForegroundService(intent)
+                } else {
+                    val intent = Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                    startActivity(intent)
+                }
+            }
+        }
+
+        layout.addView(
+            startButton,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        output = TextView(this).apply {
+            textSize = 16f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.TOP
+            setPadding(8, 24, 8, 8)
+        }
+
+        layout.addView(
+            output,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        setContentView(layout)
     }
 
     override fun onResume() {
@@ -58,12 +99,10 @@ class MainActivity : Activity() {
 
     private fun updateDisplay() {
         val thermal = thermalMonitor.readSnapshot()
-        val cpuTemp = thermal.maxCpuTemperature
-        val gpuTemp = thermal.maxGpuTemperature
-        val batteryTemp = batteryMonitor.readTemperature()
+        val battery = batteryMonitor.readTemperature()
         val ram = ramMonitor.read()
 
-        fun temperature(value: Float?): String =
+        fun temp(value: Float?): String =
             value?.let {
                 String.format(Locale.US, "%.1f °C", it)
             } ?: "Недоступно"
@@ -73,25 +112,24 @@ class MainActivity : Activity() {
             Version 0.2.0
             ────────────────────
             CPU
-            Temperature: ${temperature(cpuTemp)}
+            Temperature: ${temp(thermal.maxCpuTemperature)}
 
             GPU
-            Temperature: ${temperature(gpuTemp)}
+            Temperature: ${temp(thermal.maxGpuTemperature)}
 
             BATTERY
-            Temperature: ${temperature(batteryTemp)}
+            Temperature: ${temp(battery)}
 
             RAM
             Used: ${ram.usedMb} MB
             Available: ${ram.availableMb} MB
             Total: ${ram.totalMb} MB
-            ────────────────────
+
             Thermal zones: ${thermal.totalZones}
             Readable sensors: ${thermal.readings.size}
             Read errors: ${thermal.readErrors}
             Invalid values: ${thermal.invalidValues}
             Skipped zones: ${thermal.skippedZones}
-            Refresh: 1 second
         """.trimIndent()
     }
 }
