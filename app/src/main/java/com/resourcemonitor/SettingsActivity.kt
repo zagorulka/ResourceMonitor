@@ -3,17 +3,22 @@ package com.resourcemonitor
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
+import android.content.res.ColorStateList
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.TextView
-import android.widget.RadioGroup
-import android.widget.RadioButton
 import android.widget.Switch
-import android.view.ViewGroup
+import android.widget.TextView
 
 class SettingsActivity : Activity() {
+
     private var textSize = 10
     private var opacity = 220
     private var textColor = 0
@@ -25,8 +30,29 @@ class SettingsActivity : Activity() {
     private var batteryVisible = true
     private var ramVisible = true
 
+    private val accent = Color.rgb(75, 205, 225)
+    private val textMain = Color.rgb(235, 240, 245)
+    private val textSecondary = Color.rgb(145, 158, 172)
+    private val cardColor = Color.rgb(27, 33, 42)
+    private val borderColor = Color.rgb(48, 59, 72)
+    private val pageColor = Color.rgb(16, 20, 27)
+
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    private fun rounded(
+        color: Int,
+        radius: Int = 12,
+        stroke: Int = 0
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+            if (stroke != 0) {
+                setStroke(dp(1), stroke)
+            }
+        }
+    }
 
     private fun applySettingsToOverlay() {
         OverlaySettings.save(
@@ -51,6 +77,232 @@ class SettingsActivity : Activity() {
         }
     }
 
+    private fun addSection(
+        parent: LinearLayout,
+        title: String,
+        description: String? = null
+    ): LinearLayout {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(12), dp(15), dp(14))
+            background = rounded(cardColor, 14, borderColor)
+        }
+
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(textMain)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        card.addView(heading)
+
+        if (description != null) {
+            val info = TextView(this).apply {
+                text = description
+                textSize = 12f
+                setTextColor(textSecondary)
+                setPadding(0, dp(3), 0, dp(9))
+            }
+            card.addView(info)
+        } else {
+            card.addView(View(this), LinearLayout.LayoutParams(1, dp(9)))
+        }
+
+        parent.addView(
+            card,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = dp(10)
+            }
+        )
+
+        return card
+    }
+
+    private fun addChoices(
+        parent: LinearLayout,
+        labels: List<String>,
+        selected: Int,
+        onSelected: (Int) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        val items = mutableListOf<TextView>()
+
+        fun updateSelection(index: Int) {
+            items.forEachIndexed { i, item ->
+                val active = i == index
+                item.background = rounded(
+                    if (active) Color.rgb(35, 91, 105) else Color.rgb(35, 42, 52),
+                    9,
+                    if (active) accent else borderColor
+                )
+                item.setTextColor(if (active) Color.WHITE else textSecondary)
+            }
+        }
+
+        labels.forEachIndexed { index, label ->
+            val item = TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(10), dp(4), dp(10))
+                minHeight = dp(40)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    updateSelection(index)
+                    onSelected(index)
+                }
+            }
+
+            items.add(item)
+
+            row.addView(
+                item,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (index > 0) leftMargin = dp(6)
+                }
+            )
+        }
+
+        updateSelection(selected)
+        parent.addView(row)
+    }
+
+    private fun addColorChoices(
+        parent: LinearLayout,
+        labels: List<String>,
+        colors: List<Int>,
+        selected: Int,
+        onSelected: (Int) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        val items = mutableListOf<LinearLayout>()
+
+        fun updateSelection(index: Int) {
+            items.forEachIndexed { i, item ->
+                val active = i == index
+                item.background = rounded(
+                    if (active) Color.rgb(35, 91, 105) else Color.rgb(35, 42, 52),
+                    9,
+                    if (active) accent else borderColor
+                )
+                item.alpha = if (active) 1f else 0.8f
+            }
+        }
+
+        labels.forEachIndexed { index, label ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(3), dp(8), dp(3), dp(8))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    updateSelection(index)
+                    onSelected(index)
+                }
+            }
+
+            val sample = View(this).apply {
+                background = rounded(colors[index], 20, Color.rgb(110, 120, 130))
+            }
+
+            item.addView(
+                sample,
+                LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                    bottomMargin = dp(5)
+                }
+            )
+
+            val caption = TextView(this).apply {
+                text = label
+                textSize = 10f
+                setTextColor(textMain)
+                gravity = Gravity.CENTER
+            }
+            item.addView(caption)
+
+            items.add(item)
+
+            row.addView(
+                item,
+                LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (index > 0) leftMargin = dp(5)
+                }
+            )
+        }
+
+        updateSelection(selected)
+        parent.addView(row)
+    }
+
+    private fun addSwitch(
+        parent: LinearLayout,
+        title: String,
+        description: String,
+        checked: Boolean,
+        onChanged: (Boolean) -> Unit
+    ) {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(7), 0, dp(7))
+        }
+
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        labels.addView(TextView(this).apply {
+            text = title
+            textSize = 13f
+            setTextColor(textMain)
+        })
+
+        labels.addView(TextView(this).apply {
+            text = description
+            textSize = 11f
+            setTextColor(textSecondary)
+            setPadding(0, dp(2), 0, 0)
+        })
+
+        row.addView(
+            labels,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val toggle = Switch(this).apply {
+            isChecked = checked
+            thumbTintList = ColorStateList.valueOf(accent)
+            trackTintList = ColorStateList.valueOf(Color.rgb(65, 78, 91))
+            setOnCheckedChangeListener { _, value ->
+                onChanged(value)
+            }
+        }
+
+        row.addView(toggle)
+        parent.addView(row)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -65,52 +317,104 @@ class SettingsActivity : Activity() {
         batteryVisible = OverlaySettings.isBatteryVisible(this)
         ramVisible = OverlaySettings.isRamVisible(this)
 
+        window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window?.statusBarColor = pageColor
+        window?.navigationBarColor = pageColor
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(pageColor, 18)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(3), 0, dp(12))
+        }
+
+        val headerLabels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        headerLabels.addView(TextView(this).apply {
+            text = "Resource Monitor"
+            textSize = 19f
+            setTextColor(textMain)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        })
+
+        headerLabels.addView(TextView(this).apply {
+            text = "Настройки оверлея"
+            textSize = 12f
+            setTextColor(textSecondary)
+            setPadding(0, dp(2), 0, 0)
+        })
+
+        header.addView(
+            headerLabels,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 18f
+            gravity = Gravity.CENTER
+            setTextColor(textSecondary)
+            background = rounded(cardColor, 10, borderColor)
+            isClickable = true
+            setPadding(dp(11), dp(7), dp(11), dp(7))
+            setOnClickListener { finish() }
+        }
+        header.addView(close)
+        root.addView(header)
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), dp(16))
         }
 
-        fun label(value: String): TextView {
-            val view = TextView(this).apply {
-                text = value
-                textSize = 15f
-                setPadding(0, dp(12), 0, dp(6))
-            }
-            content.addView(view)
-            return view
-        }
+        val orientationCard = addSection(
+            content,
+            "Расположение",
+            "Выбери расположение показателей"
+        )
 
-        label("Расположение оверлея")
-
-        val orientationGroup = RadioGroup(this)
-
-        orientationGroup.addView(RadioButton(this).apply {
-            text = "Вертикальное"
-            id = 1001
-        })
-
-        orientationGroup.addView(RadioButton(this).apply {
-            text = "Горизонтальное"
-            id = 1002
-        })
-
-        orientationGroup.check(if (horizontal) 1002 else 1001)
-
-        orientationGroup.setOnCheckedChangeListener { _, id ->
-            horizontal = id == 1002
+        addChoices(
+            orientationCard,
+            listOf("Вертикальное", "Горизонтальное"),
+            if (horizontal) 1 else 0
+        ) {
+            horizontal = it == 1
             applySettingsToOverlay()
         }
 
-        content.addView(orientationGroup)
+        val opacityCard = addSection(
+            content,
+            "Прозрачность фона",
+            "Чем ниже значение, тем прозрачнее окно"
+        )
 
-        label("Прозрачность фона")
+        val opacityValue = TextView(this).apply {
+            text = "$opacity / 255"
+            textSize = 12f
+            setTextColor(accent)
+            gravity = Gravity.END
+        }
+        opacityCard.addView(opacityValue)
 
         val opacityBar = SeekBar(this).apply {
             max = 155
-            progress = opacity - 100
+            progress = (opacity - 100).coerceIn(0, 155)
+            progressTintList = ColorStateList.valueOf(accent)
+            thumbTintList = ColorStateList.valueOf(accent)
         }
 
-        content.addView(opacityBar)
+        opacityCard.addView(opacityBar)
 
         opacityBar.setOnSeekBarChangeListener(
             object : SeekBar.OnSeekBarChangeListener {
@@ -120,6 +424,7 @@ class SettingsActivity : Activity() {
                     user: Boolean
                 ) {
                     opacity = value + 100
+                    opacityValue.text = "$opacity / 255"
                 }
 
                 override fun onStartTrackingTouch(bar: SeekBar?) {}
@@ -130,126 +435,127 @@ class SettingsActivity : Activity() {
             }
         )
 
-        label("Цвет текста")
+        val textCard = addSection(
+            content,
+            "Цвет текста",
+            "Цвет показателей и кнопки фиксации"
+        )
 
-        val textGroup = RadioGroup(this)
-
-        listOf("Белый", "Зелёный", "Голубой", "Жёлтый")
-            .forEachIndexed { index, name ->
-                textGroup.addView(RadioButton(this).apply {
-                    text = name
-                    id = index + 1101
-                })
-            }
-
-        textGroup.check(textColor + 1101)
-
-        textGroup.setOnCheckedChangeListener { _, id ->
-            textColor = id - 1101
+        addColorChoices(
+            textCard,
+            listOf("Белый", "Зелёный", "Голубой", "Жёлтый"),
+            listOf(Color.WHITE, Color.GREEN, Color.CYAN, Color.YELLOW),
+            textColor.coerceIn(0, 3)
+        ) {
+            textColor = it
             applySettingsToOverlay()
         }
 
-        content.addView(textGroup)
+        val backgroundCard = addSection(
+            content,
+            "Цвет фона",
+            "Фон плавающего окна"
+        )
 
-        label("Цвет фона")
-
-        val backgroundGroup = RadioGroup(this)
-
-        listOf("Тёмно-серый", "Чёрный", "Тёмно-синий")
-            .forEachIndexed { index, name ->
-                backgroundGroup.addView(RadioButton(this).apply {
-                    text = name
-                    id = index + 1201
-                })
-            }
-
-        backgroundGroup.check(backgroundColor + 1201)
-
-        backgroundGroup.setOnCheckedChangeListener { _, id ->
-            backgroundColor = id - 1201
+        addColorChoices(
+            backgroundCard,
+            listOf("Серый", "Чёрный", "Синий"),
+            listOf(
+                Color.rgb(25, 25, 30),
+                Color.BLACK,
+                Color.rgb(10, 20, 55)
+            ),
+            backgroundColor.coerceIn(0, 2)
+        ) {
+            backgroundColor = it
             applySettingsToOverlay()
         }
 
-        content.addView(backgroundGroup)
+        val visibleCard = addSection(
+            content,
+            "Отображаемые показатели",
+            "Выбери, что показывать в оверлее"
+        )
 
-        label("Отображаемые показатели")
-
-        val cpuSwitch = Switch(this).apply {
-            text = "Температура CPU"
-            isChecked = cpuVisible
-            setOnCheckedChangeListener { _, checked ->
-                cpuVisible = checked
-                applySettingsToOverlay()
-            }
-        }
-        content.addView(cpuSwitch)
-
-        val gpuSwitch = Switch(this).apply {
-            text = "Температура GPU"
-            isChecked = gpuVisible
-            setOnCheckedChangeListener { _, checked ->
-                gpuVisible = checked
-                applySettingsToOverlay()
-            }
-        }
-        content.addView(gpuSwitch)
-
-        val batterySwitch = Switch(this).apply {
-            text = "Температура аккумулятора"
-            isChecked = batteryVisible
-            setOnCheckedChangeListener { _, checked ->
-                batteryVisible = checked
-                applySettingsToOverlay()
-            }
-        }
-        content.addView(batterySwitch)
-
-        val ramSwitch = Switch(this).apply {
-            text = "Использование RAM"
-            isChecked = ramVisible
-            setOnCheckedChangeListener { _, checked ->
-                ramVisible = checked
-                applySettingsToOverlay()
-            }
-        }
-        content.addView(ramSwitch)
-
-        val lockSwitch = Switch(this).apply {
-            text = "Зафиксировать положение"
-            isChecked = locked
-            setOnCheckedChangeListener { _, checked ->
-                locked = checked
-                applySettingsToOverlay()
-            }
-        }
-        content.addView(lockSwitch)
-
-        val closeButton = Button(this).apply {
-            text = "Закрыть"
-            setOnClickListener {
-                finish()
-            }
+        addSwitch(
+            visibleCard,
+            "Температура CPU",
+            "Температура процессора",
+            cpuVisible
+        ) {
+            cpuVisible = it
+            applySettingsToOverlay()
         }
 
-        content.addView(closeButton)
+        addSwitch(
+            visibleCard,
+            "Температура GPU",
+            "Температура графического процессора",
+            gpuVisible
+        ) {
+            gpuVisible = it
+            applySettingsToOverlay()
+        }
 
-        val scrollView = ScrollView(this).apply {
-            isFillViewport = true
-            addView(
-                content,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
+        addSwitch(
+            visibleCard,
+            "Температура аккумулятора",
+            "Температура батареи",
+            batteryVisible
+        ) {
+            batteryVisible = it
+            applySettingsToOverlay()
+        }
+
+        addSwitch(
+            visibleCard,
+            "Использование RAM",
+            "Занятая и общая оперативная память",
+            ramVisible
+        ) {
+            ramVisible = it
+            applySettingsToOverlay()
+        }
+
+        val lockCard = addSection(
+            content,
+            "Положение окна",
+            "Запретить случайное перемещение оверлея"
+        )
+
+        addSwitch(
+            lockCard,
+            "Зафиксировать положение",
+            "Перемещение будет отключено",
+            locked
+        ) {
+            locked = it
+            applySettingsToOverlay()
+        }
+
+        scroll.addView(
+            content,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
-        }
+        )
 
-        setContentView(scrollView)
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        setContentView(root)
 
         val screenWidth = resources.displayMetrics.widthPixels
         val screenHeight = resources.displayMetrics.heightPixels
-        val dialogWidth = minOf(dp(420), screenWidth - dp(32))
-        val dialogHeight = minOf(dp(600), screenHeight - dp(48))
+        val dialogWidth = minOf(dp(440), screenWidth - dp(24))
+        val dialogHeight = minOf(dp(680), screenHeight - dp(32))
 
         window?.setLayout(dialogWidth, dialogHeight)
     }
