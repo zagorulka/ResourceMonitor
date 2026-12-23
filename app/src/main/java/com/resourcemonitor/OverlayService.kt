@@ -251,6 +251,14 @@ class OverlayService : Service() {
         return START_STICKY
     }
 
+    private fun createLargeNotificationIcon(): android.graphics.Bitmap? {
+        val drawable = getDrawable(R.mipmap.ic_launcher) ?: return null
+        val bitmap = android.graphics.Bitmap.createBitmap(128, 128, android.graphics.Bitmap.Config.ARGB_8888)
+        drawable.setBounds(0, 0, 128, 128)
+        drawable.draw(android.graphics.Canvas(bitmap))
+        return bitmap
+    }
+
     private fun startMonitorNotification() {
         val channelId = "resource_monitor"
 
@@ -268,7 +276,8 @@ class OverlayService : Service() {
         val notification = Notification.Builder(this, channelId)
             .setContentTitle("Resource Monitor")
             .setContentText("Плавающий монитор работает")
-            .setSmallIcon(com.resourcemonitor.R.drawable.ic_notification)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(createLargeNotificationIcon())
             .build()
 
         if (Build.VERSION.SDK_INT >= 34) {
