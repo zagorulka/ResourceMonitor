@@ -2,14 +2,16 @@ package com.resourcemonitor
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.RadioGroup
 import android.widget.RadioButton
 import android.widget.Switch
-import android.content.Intent
+import android.view.ViewGroup
 
 class SettingsActivity : Activity() {
     private var textSize = 13
@@ -18,6 +20,9 @@ class SettingsActivity : Activity() {
     private var backgroundColor = 0
     private var locked = false
     private var horizontal = false
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,16 +34,16 @@ class SettingsActivity : Activity() {
         locked = OverlaySettings.isLocked(this)
         horizontal = OverlaySettings.isHorizontal(this)
 
-        val layout = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(24, 24, 24, 24)
+            setPadding(dp(20), dp(12), dp(20), dp(16))
         }
 
         fun label(value: String) {
-            layout.addView(TextView(this).apply {
+            content.addView(TextView(this).apply {
                 text = value
-                textSize = 16f
-                setPadding(0, 16, 0, 8)
+                textSize = 15f
+                setPadding(0, dp(12), 0, dp(6))
             })
         }
 
@@ -57,7 +62,7 @@ class SettingsActivity : Activity() {
         orientationGroup.setOnCheckedChangeListener { _, id ->
             horizontal = id == 2
         }
-        layout.addView(orientationGroup)
+        content.addView(orientationGroup)
 
         label("Размер текста: $textSize")
 
@@ -65,7 +70,7 @@ class SettingsActivity : Activity() {
             max = 14
             progress = textSize - 10
         }
-        layout.addView(sizeBar)
+        content.addView(sizeBar)
         sizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, user: Boolean) {
                 textSize = value + 10
@@ -80,7 +85,7 @@ class SettingsActivity : Activity() {
             max = 155
             progress = opacity - 100
         }
-        layout.addView(opacityBar)
+        content.addView(opacityBar)
         opacityBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, user: Boolean) {
                 opacity = value + 100
@@ -90,61 +95,89 @@ class SettingsActivity : Activity() {
         })
 
         label("Цвет текста")
+
         val textGroup = RadioGroup(this)
-        listOf("Белый", "Зелёный", "Голубой", "Жёлтый").forEachIndexed { index, name ->
-            textGroup.addView(RadioButton(this).apply {
-                text = name
-                id = index + 1
-            })
-        }
+        listOf("Белый", "Зелёный", "Голубой", "Жёлтый")
+            .forEachIndexed { index, name ->
+                textGroup.addView(RadioButton(this).apply {
+                    text = name
+                    id = index + 1
+                })
+            }
         textGroup.check(textColor + 1)
         textGroup.setOnCheckedChangeListener { _, id ->
             textColor = id - 1
         }
-        layout.addView(textGroup)
+        content.addView(textGroup)
 
         label("Цвет фона")
+
         val backgroundGroup = RadioGroup(this)
-        listOf("Тёмно-серый", "Чёрный", "Тёмно-синий").forEachIndexed { index, name ->
-            backgroundGroup.addView(RadioButton(this).apply {
-                text = name
-                id = index + 1
-            })
-        }
+        listOf("Тёмно-серый", "Чёрный", "Тёмно-синий")
+            .forEachIndexed { index, name ->
+                backgroundGroup.addView(RadioButton(this).apply {
+                    text = name
+                    id = index + 1
+                })
+            }
         backgroundGroup.check(backgroundColor + 1)
         backgroundGroup.setOnCheckedChangeListener { _, id ->
             backgroundColor = id - 1
         }
-        layout.addView(backgroundGroup)
+        content.addView(backgroundGroup)
 
         val lockSwitch = Switch(this).apply {
             text = "Зафиксировать положение"
             isChecked = locked
-            setOnCheckedChangeListener { _, checked -> locked = checked }
+            setOnCheckedChangeListener { _, checked ->
+                locked = checked
+            }
         }
-        layout.addView(lockSwitch)
+        content.addView(lockSwitch)
 
         val save = Button(this).apply {
             text = "Сохранить"
             setOnClickListener {
                 OverlaySettings.save(
                     this@SettingsActivity,
-                    this@SettingsActivity.textSize,
+                    textSize,
                     opacity,
                     textColor,
                     backgroundColor,
                     locked,
                     horizontal
                 )
-                startService(
-                    Intent(this@SettingsActivity, OverlayService::class.java)
-                        .setAction(OverlayService.ACTION_APPLY_SETTINGS)
-                )
+
+                if (OverlaySettings.isEnabled(this@SettingsActivity)) {
+                    startService(
+                        Intent(this@SettingsActivity, OverlayService::class.java)
+                            .setAction(OverlayService.ACTION_APPLY_SETTINGS)
+                    )
+                }
+
                 finish()
             }
         }
-        layout.addView(save)
+        content.addView(save)
 
-        setContentView(layout)
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            addView(
+                content,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        setContentView(scrollView)
+
+        val screenWidth = resources.displayMetrics.widthPixels
+        val screenHeight = resources.displayMetrics.heightPixels
+        val dialogWidth = minOf(dp(420), screenWidth - dp(32))
+        val dialogHeight = minOf(dp(600), screenHeight - dp(48))
+
+        window?.setLayout(dialogWidth, dialogHeight)
     }
 }
