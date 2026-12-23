@@ -397,6 +397,7 @@ class OverlayService : Service() {
         pinButton.alpha =
             if (OverlaySettings.isLocked(this)) 1f else 0.55f
 
+        (pinButton.parent as? LinearLayout)?.removeView(pinButton)
         controls.addView(pinButton)
         controls.addView(
             createAction("⚙") {
