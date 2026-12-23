@@ -9,6 +9,11 @@ object OverlaySettings {
     fun isHorizontal(c: Context) = prefs(c).getBoolean("horizontal", false)
     fun isEnabled(c: Context) = prefs(c).getBoolean("enabled", false)
 
+    fun isCpuVisible(c: Context) = prefs(c).getBoolean("cpu_visible", true)
+    fun isGpuVisible(c: Context) = prefs(c).getBoolean("gpu_visible", true)
+    fun isBatteryVisible(c: Context) = prefs(c).getBoolean("battery_visible", true)
+    fun isRamVisible(c: Context) = prefs(c).getBoolean("ram_visible", true)
+
     fun setEnabled(c: Context, enabled: Boolean) {
         prefs(c).edit().putBoolean("enabled", enabled).apply()
     }
@@ -29,7 +34,11 @@ object OverlaySettings {
         text: Int,
         background: Int,
         locked: Boolean,
-        horizontal: Boolean
+        horizontal: Boolean,
+        cpuVisible: Boolean,
+        gpuVisible: Boolean,
+        batteryVisible: Boolean,
+        ramVisible: Boolean
     ) {
         prefs(c).edit()
             .putInt("text_size", size)
@@ -38,6 +47,10 @@ object OverlaySettings {
             .putInt("background_color", background)
             .putBoolean("locked", locked)
             .putBoolean("horizontal", horizontal)
+            .putBoolean("cpu_visible", cpuVisible)
+            .putBoolean("gpu_visible", gpuVisible)
+            .putBoolean("battery_visible", batteryVisible)
+            .putBoolean("ram_visible", ramVisible)
             .apply()
     }
 

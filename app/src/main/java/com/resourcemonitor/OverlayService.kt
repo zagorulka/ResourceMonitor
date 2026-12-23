@@ -207,18 +207,24 @@ class OverlayService : Service() {
                     String.format(Locale.US, "%.1f°C", it)
                 } ?: "--"
 
-            val ram = "${data.ram.usedMb}/${data.ram.totalMb}MB"
+            val values = mutableListOf<String>()
 
-            readings.text = if (OverlaySettings.isHorizontal(this)) {
-                "CPU: ${temp(data.cpu)}   GPU: ${temp(data.gpu)}   " +
-                    "BAT: ${temp(data.battery)}   RAM: $ram"
-            } else {
-                "CPU: ${temp(data.cpu)}\n" +
-                    "GPU: ${temp(data.gpu)}\n" +
-                    "BAT: ${temp(data.battery)}\n" +
-                    "RAM: ${data.ram.usedMb} /\n" +
-                    "${data.ram.totalMb} MB"
+            if (OverlaySettings.isCpuVisible(this)) {
+                values.add("CPU: ${temp(data.cpu)}")
             }
+            if (OverlaySettings.isGpuVisible(this)) {
+                values.add("GPU: ${temp(data.gpu)}")
+            }
+            if (OverlaySettings.isBatteryVisible(this)) {
+                values.add("BAT: ${temp(data.battery)}")
+            }
+            if (OverlaySettings.isRamVisible(this)) {
+                values.add("RAM: ${data.ram.usedMb}/${data.ram.totalMb}MB")
+            }
+
+            readings.text = values.joinToString(
+                if (OverlaySettings.isHorizontal(this)) "   " else "\n"
+            )
         }
     }
 

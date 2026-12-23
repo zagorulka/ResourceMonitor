@@ -20,6 +20,10 @@ class SettingsActivity : Activity() {
     private var backgroundColor = 0
     private var locked = false
     private var horizontal = false
+    private var cpuVisible = true
+    private var gpuVisible = true
+    private var batteryVisible = true
+    private var ramVisible = true
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -33,6 +37,10 @@ class SettingsActivity : Activity() {
         backgroundColor = OverlaySettings.backgroundColor(this)
         locked = OverlaySettings.isLocked(this)
         horizontal = OverlaySettings.isHorizontal(this)
+        cpuVisible = OverlaySettings.isCpuVisible(this)
+        gpuVisible = OverlaySettings.isGpuVisible(this)
+        batteryVisible = OverlaySettings.isBatteryVisible(this)
+        ramVisible = OverlaySettings.isRamVisible(this)
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -129,6 +137,36 @@ class SettingsActivity : Activity() {
         }
         content.addView(backgroundGroup)
 
+        label("Отображаемые показатели")
+
+        val cpuSwitch = Switch(this).apply {
+            text = "Температура CPU"
+            isChecked = cpuVisible
+            setOnCheckedChangeListener { _, checked -> cpuVisible = checked }
+        }
+        content.addView(cpuSwitch)
+
+        val gpuSwitch = Switch(this).apply {
+            text = "Температура GPU"
+            isChecked = gpuVisible
+            setOnCheckedChangeListener { _, checked -> gpuVisible = checked }
+        }
+        content.addView(gpuSwitch)
+
+        val batterySwitch = Switch(this).apply {
+            text = "Температура аккумулятора"
+            isChecked = batteryVisible
+            setOnCheckedChangeListener { _, checked -> batteryVisible = checked }
+        }
+        content.addView(batterySwitch)
+
+        val ramSwitch = Switch(this).apply {
+            text = "Использование RAM"
+            isChecked = ramVisible
+            setOnCheckedChangeListener { _, checked -> ramVisible = checked }
+        }
+        content.addView(ramSwitch)
+
         val lockSwitch = Switch(this).apply {
             text = "Зафиксировать положение"
             isChecked = locked
@@ -149,6 +187,10 @@ class SettingsActivity : Activity() {
                     backgroundColor,
                     locked,
                     horizontal
+                    cpuVisible,
+                    gpuVisible,
+                    batteryVisible,
+                    ramVisible
                 )
 
                 if (OverlaySettings.isEnabled(this@SettingsActivity)) {
