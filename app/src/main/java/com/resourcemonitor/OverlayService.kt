@@ -72,6 +72,12 @@ class OverlayService : Service() {
         executor.execute {
             discoverSensors()
             readMonitorData()
+            executor.scheduleWithFixedDelay(
+                { readMonitorData() },
+                1,
+                1,
+                TimeUnit.SECONDS
+            )
         }
 
     }
@@ -180,7 +186,7 @@ class OverlayService : Service() {
         }
 
         handler.post {
-            if (!::readings.isInitialized || serviceDestroyed || isDragging) return@post
+            if (!::readings.isInitialized || serviceDestroyed) return@post
 
             fun temp(value: Float?): String =
                 value?.let {
