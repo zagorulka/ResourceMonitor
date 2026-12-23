@@ -15,11 +15,17 @@ import android.net.Uri
 import android.provider.Settings
 import com.resourcemonitor.monitor.*
 import java.util.Locale
+import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
     private lateinit var output: TextView
+
     private val handler = Handler(Looper.getMainLooper())
+    private val monitorExecutor = Executors.newSingleThreadExecutor()
+
+    @Volatile
+    private var screenResumed = false
 
     private val batteryMonitor by lazy { BatteryMonitor(this) }
     private val thermalMonitor = ThermalMonitor()
@@ -27,8 +33,22 @@ class MainActivity : Activity() {
 
     private val updateTask = object : Runnable {
         override fun run() {
-            updateDisplay()
-            handler.postDelayed(this, 1000)
+            if (!screenResumed) return
+
+            monitorExecutor.execute {
+                val text = try {
+                    collectReadings()
+                } catch (_: Exception) {
+                    "Ошибка получения данных"
+                }
+
+                handler.post {
+                    if (!screenResumed) return@post
+
+                    output.text = text
+                    handler.postDelayed(this, 1000)
+                }
+            }
         }
     }
 
@@ -88,16 +108,25 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        screenResumed = true
         handler.removeCallbacks(updateTask)
         handler.post(updateTask)
     }
 
     override fun onPause() {
+        screenResumed = false
         handler.removeCallbacks(updateTask)
         super.onPause()
     }
 
-    private fun updateDisplay() {
+    override fun onDestroy() {
+        screenResumed = false
+        handler.removeCallbacksAndMessages(null)
+        monitorExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun collectReadings(): String {
         val thermal = thermalMonitor.readSnapshot()
         val battery = batteryMonitor.readTemperature()
         val ram = ramMonitor.read()
@@ -107,7 +136,7 @@ class MainActivity : Activity() {
                 String.format(Locale.US, "%.1f °C", it)
             } ?: "Недоступно"
 
-        output.text = """
+        return """
             RESOURCE MONITOR
             Version 0.2.0
             ────────────────────
