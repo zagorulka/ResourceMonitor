@@ -19,6 +19,7 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.util.DisplayMetrics
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.TextView
 import com.resourcemonitor.monitor.*
 import java.io.File
@@ -36,6 +37,10 @@ class OverlayService : Service() {
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var readings: TextView
     private lateinit var pinButton: TextView
+    private lateinit var controls: LinearLayout
+    private val hideControlsRunnable = Runnable {
+        if (::controls.isInitialized) controls.visibility = View.GONE
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadScheduledExecutor()
@@ -64,6 +69,7 @@ class OverlayService : Service() {
     private var pendingY = 0
     private var framePending = false
     @Volatile private var isDragging = false
+    private var touchMoved = false
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
@@ -295,10 +301,17 @@ class OverlayService : Service() {
         }
     }
 
+    private fun showControls() {
+        handler.removeCallbacks(hideControlsRunnable)
+        controls.visibility = View.VISIBLE
+        handler.postDelayed(hideControlsRunnable, 3500)
+    }
+
     private fun createOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             setPadding(dp(7), dp(4), dp(7), dp(4))
             minimumWidth = dp(86)
             background = GradientDrawable().apply {
@@ -322,17 +335,6 @@ class OverlayService : Service() {
             pinButton.alpha = if (newLocked) 1f else 0.55f
         }
 
-        val settings = createAction("⚙") {
-            startActivity(
-                Intent(this, SettingsActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
-        }
-
-        val close = createAction("×") {
-            stopSelf()
-        }
-
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -348,44 +350,50 @@ class OverlayService : Service() {
         panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (OverlaySettings.isLocked(this)) {
-                        isDragging = false
-                        return@setOnTouchListener true
-                    }
-
-                    isDragging = true
                     initialX = params.x
                     initialY = params.y
                     initialTouchX = event.rawX
                     initialTouchY = event.rawY
+                    touchMoved = false
+                    isDragging = !OverlaySettings.isLocked(this)
                     true
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (!isDragging || OverlaySettings.isLocked(this)) {
-                        isDragging = false
+                    if (OverlaySettings.isLocked(this)) {
                         return@setOnTouchListener true
                     }
 
-                    val position = clampPosition(
-                        initialX + (event.rawX - initialTouchX).toInt(),
-                        initialY + (event.rawY - initialTouchY).toInt()
-                    )
+                    val dx = event.rawX - initialTouchX
+                    val dy = event.rawY - initialTouchY
 
-                    pendingX = position.first
-                    pendingY = position.second
+                    if (!touchMoved &&
+                        (kotlin.math.abs(dx) > dp(6) || kotlin.math.abs(dy) > dp(6))
+                    ) {
+                        touchMoved = true
+                    }
 
-                    if (!framePending) {
-                        framePending = true
-                        panel.postOnAnimation {
-                            framePending = false
-                            if (panel.isAttachedToWindow &&
-                                isDragging &&
-                                !OverlaySettings.isLocked(this)
-                            ) {
-                                params.x = pendingX
-                                params.y = pendingY
-                                windowManager.updateViewLayout(panel, params)
+                    if (touchMoved) {
+                        val position = clampPosition(
+                            initialX + dx.toInt(),
+                            initialY + dy.toInt()
+                        )
+
+                        pendingX = position.first
+                        pendingY = position.second
+
+                        if (!framePending) {
+                            framePending = true
+                            panel.postOnAnimation {
+                                framePending = false
+                                if (panel.isAttachedToWindow &&
+                                    isDragging &&
+                                    !OverlaySettings.isLocked(this)
+                                ) {
+                                    params.x = pendingX
+                                    params.y = pendingY
+                                    windowManager.updateViewLayout(panel, params)
+                                }
                             }
                         }
                     }
@@ -394,6 +402,9 @@ class OverlayService : Service() {
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     isDragging = false
+                    if (event.action == MotionEvent.ACTION_UP && !touchMoved) {
+                        showControls()
+                    }
                     true
                 }
 
@@ -406,15 +417,14 @@ class OverlayService : Service() {
     }
 
     private fun rebuildLayout() {
-        val horizontal = OverlaySettings.isHorizontal(this)
         val wasAttached = panel.isAttachedToWindow
 
         panel.removeAllViews()
-        panel.orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
 
-        val controls = LinearLayout(this).apply {
+        controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
         }
 
         pinButton.alpha = if (OverlaySettings.isLocked(this)) 1f else 0.55f
@@ -422,26 +432,35 @@ class OverlayService : Service() {
         (pinButton.parent as? LinearLayout)?.removeView(pinButton)
         controls.addView(pinButton)
         controls.addView(createAction("⚙") {
-            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(
+                Intent(this, SettingsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         })
-        controls.addView(createAction("×") { stopSelf() })
+        controls.addView(createAction("×") {
+            stopSelf()
+        })
 
-        if (horizontal) {
-            readings.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            panel.addView(readings)
-            panel.addView(controls)
-        } else {
-            readings.layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-            controls.gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            panel.addView(controls)
-            panel.addView(readings)
+        val contentFrame = FrameLayout(this).apply {
+            minimumWidth = dp(86)
+            minimumHeight = dp(32)
         }
+
+        readings.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.START
+        )
+
+        controls.layoutParams = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.END
+        )
+
+        contentFrame.addView(readings)
+        contentFrame.addView(controls)
+        panel.addView(contentFrame)
 
         applyAppearance()
         panel.requestLayout()
