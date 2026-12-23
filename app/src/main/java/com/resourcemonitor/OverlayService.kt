@@ -366,7 +366,7 @@ class OverlayService : Service() {
             }
 
             if (OverlaySettings.isRamVisible(this)) {
-                values.add("RAM: ${data.ram.usedMb}/${data.ram.totalMb}MB")
+                values.add("RAM: ${String.format(Locale.US, "%.1fGB", data.ram.availableMb / 1024f)}")
             }
 
             readings.text = values.joinToString(
