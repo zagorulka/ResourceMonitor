@@ -14,7 +14,7 @@ import android.widget.Switch
 import android.view.ViewGroup
 
 class SettingsActivity : Activity() {
-    private var textSize = 13
+    private var textSize = 10
     private var opacity = 220
     private var textColor = 0
     private var backgroundColor = 0
@@ -54,7 +54,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        textSize = OverlaySettings.textSize(this)
+        textSize = 10
         opacity = OverlaySettings.opacity(this)
         textColor = OverlaySettings.textColor(this)
         backgroundColor = OverlaySettings.backgroundColor(this)
@@ -102,34 +102,6 @@ class SettingsActivity : Activity() {
         }
 
         content.addView(orientationGroup)
-
-        val sizeLabel = label("Размер текста: $textSize")
-
-        val sizeBar = SeekBar(this).apply {
-            max = 14
-            progress = textSize - 10
-        }
-
-        content.addView(sizeBar)
-
-        sizeBar.setOnSeekBarChangeListener(
-            object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(
-                    bar: SeekBar?,
-                    value: Int,
-                    user: Boolean
-                ) {
-                    textSize = value + 10
-                    sizeLabel.text = "Размер текста: $textSize"
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar?) {}
-
-                override fun onStopTrackingTouch(bar: SeekBar?) {
-                    applySettingsToOverlay()
-                }
-            }
-        )
 
         label("Прозрачность фона")
 

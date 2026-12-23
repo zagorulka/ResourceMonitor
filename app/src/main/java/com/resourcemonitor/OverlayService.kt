@@ -239,7 +239,7 @@ class OverlayService : Service() {
 
     private fun applyAppearance() {
         val horizontal = OverlaySettings.isHorizontal(this)
-        val size = OverlaySettings.textSize(this)
+        val size = 10
         val opacity = OverlaySettings.opacity(this).coerceIn(100, 255)
         val textColor = when (OverlaySettings.textColor(this)) {
             1 -> Color.GREEN
