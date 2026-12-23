@@ -186,7 +186,7 @@ class SettingsActivity : Activity() {
                     textColor,
                     backgroundColor,
                     locked,
-                    horizontal
+                    horizontal,
                     cpuVisible,
                     gpuVisible,
                     batteryVisible,
