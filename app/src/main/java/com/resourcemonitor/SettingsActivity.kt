@@ -103,7 +103,7 @@ class SettingsActivity : Activity() {
             setOnClickListener {
                 OverlaySettings.save(
                     this@SettingsActivity,
-                    textSize,
+                    this@SettingsActivity.textSize,
                     opacity,
                     textColor,
                     backgroundColor
