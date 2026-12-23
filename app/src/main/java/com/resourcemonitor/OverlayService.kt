@@ -222,7 +222,7 @@ class OverlayService : Service() {
     }
 
     private fun applyAppearance() {
-        val size = OverlaySettings.textSize(this).toFloat()
+        val size = if (OverlaySettings.isHorizontal(this)) minOf(OverlaySettings.textSize(this), 9).toFloat() else OverlaySettings.textSize(this).toFloat()
         val opacity = OverlaySettings.opacity(this).coerceIn(100, 255)
         val textColor = when (OverlaySettings.textColor(this)) {
             1 -> Color.GREEN
@@ -264,7 +264,7 @@ class OverlayService : Service() {
             isFocusable = false
             setOnClickListener { action() }
 
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
         }
     }
 
@@ -391,6 +391,7 @@ class OverlayService : Service() {
 
         pinButton.alpha = if (OverlaySettings.isLocked(this)) 1f else 0.55f
 
+        (pinButton.parent as? LinearLayout)?.removeView(pinButton)
         controls.addView(pinButton)
         controls.addView(createAction("⚙") {
             startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
