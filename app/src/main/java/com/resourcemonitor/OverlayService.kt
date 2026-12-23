@@ -74,12 +74,6 @@ class OverlayService : Service() {
             readMonitorData()
         }
 
-        executor.scheduleWithFixedDelay(
-            { if (!isDragging) readMonitorData() },
-            1,
-            1,
-            TimeUnit.SECONDS
-        )
     }
 
     override fun onStartCommand(
