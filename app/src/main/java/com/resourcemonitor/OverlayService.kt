@@ -249,7 +249,7 @@ class OverlayService : Service() {
 
         readings.setTextColor(textColor)
         readings.setSingleLine(horizontal)
-        readings.setHorizontallyScrolling(horizontal)
+        readings.setHorizontallyScrolling(false)
         readings.maxWidth = if (horizontal) {
             (resources.displayMetrics.widthPixels - dp(110)).coerceAtLeast(dp(80))
         } else {
