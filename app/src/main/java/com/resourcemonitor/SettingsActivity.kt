@@ -64,7 +64,7 @@ class SettingsActivity : Activity() {
         }
         content.addView(orientationGroup)
 
-        label("Размер текста: $textSize")
+        val sizeLabel = label("Размер текста: $textSize")
 
         val sizeBar = SeekBar(this).apply {
             max = 14
@@ -74,6 +74,7 @@ class SettingsActivity : Activity() {
         sizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(bar: SeekBar?, value: Int, user: Boolean) {
                 textSize = value + 10
+                sizeLabel.text = "Размер текста: $textSize"
             }
             override fun onStartTrackingTouch(bar: SeekBar?) {}
             override fun onStopTrackingTouch(bar: SeekBar?) {}
