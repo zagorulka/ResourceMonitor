@@ -98,45 +98,41 @@ class OverlayService : Service() {
         val metrics = getScreenMetrics()
 
         controls.measure(
-            View.MeasureSpec.makeMeasureSpec(
-                metrics.widthPixels,
-                View.MeasureSpec.AT_MOST
-            ),
-            View.MeasureSpec.makeMeasureSpec(
-                metrics.heightPixels,
-                View.MeasureSpec.AT_MOST
-            )
+            View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.AT_MOST)
         )
 
         val controlsWidth = controls.measuredWidth
         val controlsHeight = controls.measuredHeight
-        val gap = dp(4)
+        val gap = dp(6)
 
-        val panelTop = params.y
+        val panelLocation = IntArray(2)
+        panel.getLocationOnScreen(panelLocation)
+
+        val panelTop = panelLocation[1]
         val panelBottom = panelTop + panel.height
 
         val spaceAbove = panelTop
         val spaceBelow = metrics.heightPixels - panelBottom
 
+        val fitsBelow = spaceBelow >= controlsHeight + gap
+        val fitsAbove = spaceAbove >= controlsHeight + gap
+
         val placeBelow = when {
-            spaceBelow >= controlsHeight + gap -> true
-            spaceAbove >= controlsHeight + gap -> false
-            else -> spaceBelow >= spaceAbove
+            fitsBelow -> true
+            fitsAbove -> false
+            else -> return
         }
 
-        val desiredX = params.x + (panel.width - controlsWidth) / 2
-        val maxX = (metrics.widthPixels - controlsWidth).coerceAtLeast(0)
-
+        val desiredX = panelLocation[0] + (panel.width - controlsWidth) / 2
         val desiredY = if (placeBelow) {
             panelBottom + gap
         } else {
             panelTop - controlsHeight - gap
         }
 
-        val maxY = (metrics.heightPixels - controlsHeight).coerceAtLeast(0)
-
-        controlsParams.x = desiredX.coerceIn(0, maxX)
-        controlsParams.y = desiredY.coerceIn(0, maxY)
+        controlsParams.x = desiredX.coerceIn(0, (metrics.widthPixels - controlsWidth).coerceAtLeast(0))
+        controlsParams.y = desiredY
 
         windowManager.updateViewLayout(controls, controlsParams)
     }
