@@ -39,12 +39,14 @@ class SettingsActivity : Activity() {
             setPadding(dp(20), dp(12), dp(20), dp(16))
         }
 
-        fun label(value: String) {
-            content.addView(TextView(this).apply {
+        fun label(value: String): TextView {
+            val view = TextView(this).apply {
                 text = value
                 textSize = 15f
                 setPadding(0, dp(12), 0, dp(6))
-            })
+            }
+            content.addView(view)
+            return view
         }
 
         label("Расположение оверлея")
