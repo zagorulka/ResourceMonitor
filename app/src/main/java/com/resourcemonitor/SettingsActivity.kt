@@ -116,7 +116,7 @@ class SettingsActivity : Activity() {
                     this@SettingsActivity.textSize,
                     opacity,
                     textColor,
-                    backgroundColor
+                    backgroundColor,
                                         locked,
                 )
                 startService(
