@@ -256,20 +256,10 @@ class OverlayService : Service() {
         readings.setTextColor(textColor)
         readings.setSingleLine(horizontal)
         readings.setHorizontallyScrolling(false)
-        readings.maxWidth = if (horizontal) {
-            (resources.displayMetrics.widthPixels - dp(110)).coerceAtLeast(dp(80))
-        } else {
-            Int.MAX_VALUE
-        }
+        readings.maxWidth = Int.MAX_VALUE
 
-        if (horizontal) {
-            readings.setAutoSizeTextTypeUniformWithConfiguration(
-                8, size, 1, android.util.TypedValue.COMPLEX_UNIT_SP
-            )
-        } else {
-            readings.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
-            readings.textSize = size.toFloat()
-        }
+        readings.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+        readings.textSize = size.toFloat()
 
         pinButton.setTextColor(textColor)
 
@@ -418,6 +408,7 @@ class OverlayService : Service() {
 
     private fun rebuildLayout() {
         val wasAttached = panel.isAttachedToWindow
+        val horizontal = OverlaySettings.isHorizontal(this)
 
         panel.removeAllViews()
         (readings.parent as? android.view.ViewGroup)?.removeView(readings)
@@ -430,7 +421,7 @@ class OverlayService : Service() {
 
         pinButton.alpha = if (OverlaySettings.isLocked(this)) 1f else 0.55f
 
-        (pinButton.parent as? LinearLayout)?.removeView(pinButton)
+        (pinButton.parent as? android.view.ViewGroup)?.removeView(pinButton)
         controls.addView(pinButton)
         controls.addView(createAction("⚙") {
             startActivity(
@@ -445,10 +436,19 @@ class OverlayService : Service() {
         val contentFrame = FrameLayout(this).apply {
             minimumWidth = dp(86)
             minimumHeight = dp(32)
+            layoutParams = LinearLayout.LayoutParams(
+                if (horizontal) {
+                    (resources.displayMetrics.widthPixels - dp(30)).coerceAtLeast(dp(86))
+                } else {
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                },
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
 
         readings.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
+            if (horizontal) FrameLayout.LayoutParams.MATCH_PARENT
+            else FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START
         )
