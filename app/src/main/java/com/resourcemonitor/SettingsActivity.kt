@@ -10,6 +10,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.RadioGroup
 import android.widget.RadioButton
+import android.widget.Switch
 import android.content.Intent
 
 class SettingsActivity : Activity() {
@@ -17,6 +18,7 @@ class SettingsActivity : Activity() {
     private var opacity = 220
     private var textColor = 0
     private var backgroundColor = 0
+    private var locked = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,6 +27,7 @@ class SettingsActivity : Activity() {
         opacity = OverlaySettings.opacity(this)
         textColor = OverlaySettings.textColor(this)
         backgroundColor = OverlaySettings.backgroundColor(this)
+        locked = OverlaySettings.isLocked(this)
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -98,6 +101,13 @@ class SettingsActivity : Activity() {
         }
         layout.addView(backgroundGroup)
 
+        val lockSwitch = Switch(this).apply {
+            text = "Зафиксировать положение"
+            isChecked = locked
+            setOnCheckedChangeListener { _, checked -> locked = checked }
+        }
+        layout.addView(lockSwitch)
+
         val save = Button(this).apply {
             text = "Сохранить"
             setOnClickListener {
@@ -107,6 +117,7 @@ class SettingsActivity : Activity() {
                     opacity,
                     textColor,
                     backgroundColor
+                    locked
                 )
                 startService(
                     Intent(this@SettingsActivity, OverlayService::class.java)

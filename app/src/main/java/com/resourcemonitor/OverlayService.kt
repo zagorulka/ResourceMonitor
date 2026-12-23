@@ -307,6 +307,7 @@ class OverlayService : Service() {
         panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (OverlaySettings.isLocked(this@OverlayService)) return@setOnTouchListener false
                     isDragging = true
                     initialX = params.x
                     initialY = params.y
