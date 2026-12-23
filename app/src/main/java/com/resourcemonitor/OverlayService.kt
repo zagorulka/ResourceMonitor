@@ -62,7 +62,7 @@ class OverlayService : Service() {
     private var pendingX = 0
     private var pendingY = 0
     private var framePending = false
-    private var isDragging = false
+    @Volatile private var isDragging = false
 
     override fun onCreate() {
         super.onCreate()
@@ -75,7 +75,7 @@ class OverlayService : Service() {
         }
 
         executor.scheduleWithFixedDelay(
-            { readMonitorData() },
+            { if (!isDragging) readMonitorData() },
             1,
             1,
             TimeUnit.SECONDS
