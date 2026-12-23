@@ -27,11 +27,14 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class OverlayService : Service() {
+    companion object { const val ACTION_APPLY_SETTINGS = "com.resourcemonitor.APPLY_SETTINGS" }
+
 
     private lateinit var windowManager: WindowManager
     private lateinit var panel: LinearLayout
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var readings: TextView
+    private lateinit var titleView: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadScheduledExecutor()
@@ -86,7 +89,7 @@ class OverlayService : Service() {
         intent: Intent?,
         flags: Int,
         startId: Int
-    ): Int = START_STICKY
+    ): Int { if (intent?.action == ACTION_APPLY_SETTINGS) handler.post { if (::panel.isInitialized) applyAppearance() }; return START_STICKY }
 
     private fun startMonitorNotification() {
         val channelId = "resource_monitor"
@@ -202,6 +205,30 @@ class OverlayService : Service() {
         }
     }
 
+    private fun applyAppearance() {
+        val size = OverlaySettings.textSize(this).toFloat()
+        val opacity = OverlaySettings.opacity(this).coerceIn(100, 255)
+        val textColor = when (OverlaySettings.textColor(this)) {
+            1 -> Color.GREEN
+            2 -> Color.CYAN
+            3 -> Color.YELLOW
+            else -> Color.WHITE
+        }
+        val backgroundColor = when (OverlaySettings.backgroundColor(this)) {
+            1 -> Color.BLACK
+            2 -> Color.rgb(10, 20, 55)
+            else -> Color.rgb(25, 25, 30)
+        }
+        if (::readings.isInitialized) {
+            readings.textSize = size
+            readings.setTextColor(textColor)
+        }
+        if (::titleView.isInitialized) titleView.setTextColor(textColor)
+        if (::panel.isInitialized) {
+            (panel.background as? GradientDrawable)?.setColor(Color.argb(opacity, Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor)))
+        }
+    }
+
     private fun createOverlay() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
@@ -220,11 +247,18 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val title = TextView(this).apply {
+        titleView = TextView(this).apply {
             text = "RESOURCE MONITOR"
             setTextColor(Color.WHITE)
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
+        }
+
+        val settings = Button(this).apply {
+            text = "⚙"
+            setTextColor(Color.WHITE)
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { startActivity(Intent(this@OverlayService, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
 
         val close = Button(this).apply {
@@ -235,7 +269,8 @@ class OverlayService : Service() {
             setOnClickListener { stopSelf() }
         }
 
-        header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(settings, LinearLayout.LayoutParams(-2, -2))
         header.addView(close, LinearLayout.LayoutParams(-2, -2))
         panel.addView(header)
 
@@ -300,6 +335,7 @@ class OverlayService : Service() {
             }
         }
 
+        applyAppearance()
         windowManager.addView(panel, params)
     }
 
