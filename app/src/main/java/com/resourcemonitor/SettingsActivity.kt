@@ -117,7 +117,7 @@ class SettingsActivity : Activity() {
                     opacity,
                     textColor,
                     backgroundColor
-                    locked
+                                        locked,
                 )
                 startService(
                     Intent(this@SettingsActivity, OverlayService::class.java)
