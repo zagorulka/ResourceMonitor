@@ -436,19 +436,10 @@ class OverlayService : Service() {
         val contentFrame = FrameLayout(this).apply {
             minimumWidth = dp(86)
             minimumHeight = dp(32)
-            layoutParams = LinearLayout.LayoutParams(
-                if (horizontal) {
-                    (resources.displayMetrics.widthPixels - dp(30)).coerceAtLeast(dp(86))
-                } else {
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                },
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
         }
 
         readings.layoutParams = FrameLayout.LayoutParams(
-            if (horizontal) FrameLayout.LayoutParams.MATCH_PARENT
-            else FrameLayout.LayoutParams.WRAP_CONTENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP or Gravity.START
         )
