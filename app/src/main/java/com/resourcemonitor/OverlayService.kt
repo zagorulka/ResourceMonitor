@@ -104,19 +104,15 @@ class OverlayService : Service() {
 
         val controlsWidth = controls.measuredWidth
         val controlsHeight = controls.measuredHeight
-        val gap = dp(6)
+        val gap = dp(4)
 
-        val panelLocation = IntArray(2)
-        panel.getLocationOnScreen(panelLocation)
-
-        val panelTop = panelLocation[1]
+        val panelTop = params.y
         val panelBottom = panelTop + panel.height
-
         val spaceAbove = panelTop
         val spaceBelow = metrics.heightPixels - panelBottom
 
-        val fitsBelow = spaceBelow >= controlsHeight + gap
         val fitsAbove = spaceAbove >= controlsHeight + gap
+        val fitsBelow = spaceBelow >= controlsHeight + gap
 
         val placeBelow = when {
             fitsBelow -> true
@@ -124,12 +120,8 @@ class OverlayService : Service() {
             else -> return
         }
 
-        val desiredX = panelLocation[0] + (panel.width - controlsWidth) / 2
-        val desiredY = if (placeBelow) {
-            panelBottom + gap
-        } else {
-            panelTop - controlsHeight - gap
-        }
+        val desiredX = params.x + (panel.width - controlsWidth) / 2
+        val desiredY = if (placeBelow) panelBottom + gap else panelTop - controlsHeight - gap
 
         controlsParams.x = desiredX.coerceIn(0, (metrics.widthPixels - controlsWidth).coerceAtLeast(0))
         controlsParams.y = desiredY
