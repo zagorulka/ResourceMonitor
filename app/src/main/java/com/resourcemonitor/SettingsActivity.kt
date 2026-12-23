@@ -86,18 +86,18 @@ class SettingsActivity : Activity() {
 
         orientationGroup.addView(RadioButton(this).apply {
             text = "Вертикальное"
-            id = 1
+            id = 1001
         })
 
         orientationGroup.addView(RadioButton(this).apply {
             text = "Горизонтальное"
-            id = 2
+            id = 1002
         })
 
-        orientationGroup.check(if (horizontal) 2 else 1)
+        orientationGroup.check(if (horizontal) 1002 else 1001)
 
         orientationGroup.setOnCheckedChangeListener { _, id ->
-            horizontal = id == 2
+            horizontal = id == 1002
             applySettingsToOverlay()
         }
 
@@ -138,14 +138,14 @@ class SettingsActivity : Activity() {
             .forEachIndexed { index, name ->
                 textGroup.addView(RadioButton(this).apply {
                     text = name
-                    id = index + 1
+                    id = index + 1101
                 })
             }
 
-        textGroup.check(textColor + 1)
+        textGroup.check(textColor + 1101)
 
         textGroup.setOnCheckedChangeListener { _, id ->
-            textColor = id - 1
+            textColor = id - 1101
             applySettingsToOverlay()
         }
 
@@ -159,14 +159,14 @@ class SettingsActivity : Activity() {
             .forEachIndexed { index, name ->
                 backgroundGroup.addView(RadioButton(this).apply {
                     text = name
-                    id = index + 1
+                    id = index + 1201
                 })
             }
 
-        backgroundGroup.check(backgroundColor + 1)
+        backgroundGroup.check(backgroundColor + 1201)
 
         backgroundGroup.setOnCheckedChangeListener { _, id ->
-            backgroundColor = id - 1
+            backgroundColor = id - 1201
             applySettingsToOverlay()
         }
 
