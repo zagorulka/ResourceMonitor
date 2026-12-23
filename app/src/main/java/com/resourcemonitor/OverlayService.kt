@@ -431,6 +431,11 @@ class OverlayService : Service() {
             isFocusable = false
             setOnClickListener { action() }
 
+            background = GradientDrawable().apply {
+                setColor(Color.argb(190, 35, 35, 40))
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.argb(150, 210, 210, 210))
+            }
             layoutParams = LinearLayout.LayoutParams(
                 dp(24),
                 dp(24)
@@ -472,7 +477,7 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        pinButton = createAction("📌") {
+        pinButton = createAction("▣") {
             val newLocked = !OverlaySettings.isLocked(this)
             OverlaySettings.setLocked(this, newLocked)
             pinButton.alpha = if (newLocked) 1f else 0.55f
