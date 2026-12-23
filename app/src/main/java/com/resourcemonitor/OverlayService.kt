@@ -17,6 +17,7 @@ import android.content.pm.ServiceInfo
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
+import android.util.DisplayMetrics
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -61,6 +62,14 @@ class OverlayService : Service() {
     private var initialY = 0
     private var initialTouchX = 0f
     private var initialTouchY = 0f
+
+    private fun clampPosition(x: Int, y: Int): Pair<Int, Int> {
+        val metrics = DisplayMetrics()
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+        val maxX = (metrics.widthPixels - panel.width).coerceAtLeast(0)
+        val maxY = (metrics.heightPixels - panel.height).coerceAtLeast(0)
+        return Pair(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+    }
 
     private var pendingX = 0
     private var pendingY = 0
@@ -307,10 +316,12 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    pendingX = initialX +
-                        (event.rawX - initialTouchX).toInt()
-                    pendingY = initialY +
-                        (event.rawY - initialTouchY).toInt()
+                    val position = clampPosition(
+                        initialX + (event.rawX - initialTouchX).toInt(),
+                        initialY + (event.rawY - initialTouchY).toInt()
+                    )
+                    pendingX = position.first
+                    pendingY = position.second
 
                     if (!framePending) {
                         framePending = true
