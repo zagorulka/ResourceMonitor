@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.content.pm.ServiceInfo
 import android.view.Gravity
+import android.view.View
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.util.DisplayMetrics
@@ -225,11 +226,14 @@ class OverlayService : Service() {
             readings.text = values.joinToString(
                 if (OverlaySettings.isHorizontal(this)) "   " else "\n"
             )
+            readings.visibility = if (values.isEmpty()) View.GONE else View.VISIBLE
+            panel.requestLayout()
         }
     }
 
     private fun applyAppearance() {
-        val size = if (OverlaySettings.isHorizontal(this)) minOf(OverlaySettings.textSize(this), 9).toFloat() else OverlaySettings.textSize(this).toFloat()
+        val horizontal = OverlaySettings.isHorizontal(this)
+        val size = OverlaySettings.textSize(this)
         val opacity = OverlaySettings.opacity(this).coerceIn(100, 255)
         val textColor = when (OverlaySettings.textColor(this)) {
             1 -> Color.GREEN
@@ -243,8 +247,24 @@ class OverlayService : Service() {
             else -> Color.rgb(25, 25, 30)
         }
 
-        readings.textSize = size
         readings.setTextColor(textColor)
+        readings.setSingleLine(horizontal)
+        readings.setHorizontallyScrolling(horizontal)
+        readings.maxWidth = if (horizontal) {
+            (resources.displayMetrics.widthPixels - dp(110)).coerceAtLeast(dp(80))
+        } else {
+            Int.MAX_VALUE
+        }
+
+        if (horizontal) {
+            readings.setAutoSizeTextTypeUniformWithConfiguration(
+                8, size, 1, android.util.TypedValue.COMPLEX_UNIT_SP
+            )
+        } else {
+            readings.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
+            readings.textSize = size.toFloat()
+        }
+
         pinButton.setTextColor(textColor)
 
         (panel.background as? GradientDrawable)?.setColor(
@@ -280,6 +300,7 @@ class OverlayService : Service() {
 
         panel = LinearLayout(this).apply {
             setPadding(dp(7), dp(4), dp(7), dp(4))
+            minimumWidth = dp(86)
             background = GradientDrawable().apply {
                 setColor(Color.argb(220, 25, 25, 30))
                 cornerRadius = dp(9).toFloat()
