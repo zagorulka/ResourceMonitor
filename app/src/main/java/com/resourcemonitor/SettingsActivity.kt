@@ -61,7 +61,7 @@ class SettingsActivity : Activity() {
             opacity,
             textColor,
             backgroundColor,
-            locked,
+            OverlaySettings.isLocked(this),
             horizontal,
             cpuVisible,
             gpuVisible,
@@ -530,6 +530,7 @@ class SettingsActivity : Activity() {
             locked
         ) {
             locked = it
+            OverlaySettings.setLocked(this, it)
             applySettingsToOverlay()
         }
 

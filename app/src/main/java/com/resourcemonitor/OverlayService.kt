@@ -21,6 +21,7 @@ import android.util.DisplayMetrics
 import android.widget.LinearLayout
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.ImageView
 import com.resourcemonitor.monitor.*
 import java.io.File
 import java.util.Locale
@@ -37,7 +38,7 @@ class OverlayService : Service() {
     private lateinit var container: FrameLayout
     private lateinit var panel: LinearLayout
     private lateinit var readings: TextView
-    private lateinit var pinButton: TextView
+    private lateinit var pinButton: ImageView
     private lateinit var controls: LinearLayout
     private lateinit var params: WindowManager.LayoutParams
 
@@ -405,7 +406,6 @@ class OverlayService : Service() {
         )
         readings.textSize = 10f
 
-        pinButton.setTextColor(textColor)
 
         (panel.background as? GradientDrawable)?.setColor(
             Color.argb(
@@ -443,6 +443,37 @@ class OverlayService : Service() {
         }
     }
 
+    private fun updateLockIcon() {
+        val isLocked = OverlaySettings.isLocked(this)
+        pinButton.setImageResource(
+            if (isLocked) android.R.drawable.ic_lock_lock
+            else android.R.drawable.ic_lock_idle_lock
+        )
+        pinButton.imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        pinButton.alpha = if (isLocked) 1f else 0.65f
+    }
+
+    private fun createLockAction(): ImageView {
+        return ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(190, 35, 35, 40))
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.argb(150, 210, 210, 210))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+            isClickable = true
+            setImageResource(if (OverlaySettings.isLocked(this@OverlayService)) android.R.drawable.ic_lock_lock else android.R.drawable.ic_lock_idle_lock)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            alpha = if (OverlaySettings.isLocked(this@OverlayService)) 1f else 0.65f
+            setOnClickListener {
+                OverlaySettings.setLocked(this@OverlayService, !OverlaySettings.isLocked(this@OverlayService))
+                updateLockIcon()
+            }
+        }
+    }
+
     private fun showControls() {
         handler.removeCallbacks(hideControlsRunnable)
 
@@ -477,11 +508,7 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        pinButton = createAction("▣") {
-            val newLocked = !OverlaySettings.isLocked(this)
-            OverlaySettings.setLocked(this, newLocked)
-            pinButton.alpha = if (newLocked) 1f else 0.55f
-        }
+        pinButton = createLockAction()
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -633,8 +660,7 @@ class OverlayService : Service() {
         panel.removeAllViews()
         panel.addView(readings)
 
-        pinButton.alpha =
-            if (OverlaySettings.isLocked(this)) 1f else 0.55f
+        updateLockIcon()
 
         applyAppearance()
 
