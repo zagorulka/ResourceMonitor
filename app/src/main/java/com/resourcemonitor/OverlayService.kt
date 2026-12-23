@@ -379,63 +379,49 @@ class OverlayService : Service() {
 
     private fun rebuildLayout() {
         val horizontal = OverlaySettings.isHorizontal(this)
-
         val wasAttached = panel.isAttachedToWindow
-        if (wasAttached) {
-            windowManager.removeView(panel)
-        }
 
         panel.removeAllViews()
-        panel.orientation =
-            if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        panel.orientation = if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
 
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        pinButton.alpha =
-            if (OverlaySettings.isLocked(this)) 1f else 0.55f
+        pinButton.alpha = if (OverlaySettings.isLocked(this)) 1f else 0.55f
 
-        (pinButton.parent as? LinearLayout)?.removeView(pinButton)
         controls.addView(pinButton)
-        controls.addView(
-            createAction("⚙") {
-                startActivity(
-                    Intent(this, SettingsActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            }
-        )
-        controls.addView(
-            createAction("×") {
-                stopSelf()
-            }
-        )
+        controls.addView(createAction("⚙") {
+            startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        })
+        controls.addView(createAction("×") { stopSelf() })
 
         if (horizontal) {
-            panel.addView(
-                readings,
-                LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f
-                )
+            readings.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             )
+            panel.addView(readings)
             panel.addView(controls)
         } else {
+            readings.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
             controls.gravity = Gravity.END or Gravity.CENTER_VERTICAL
             panel.addView(controls)
             panel.addView(readings)
         }
 
         applyAppearance()
+        panel.requestLayout()
 
         if (wasAttached) {
             val position = clampPosition(params.x, params.y)
             params.x = position.first
             params.y = position.second
-            windowManager.addView(panel, params)
+            windowManager.updateViewLayout(panel, params)
         }
     }
 
