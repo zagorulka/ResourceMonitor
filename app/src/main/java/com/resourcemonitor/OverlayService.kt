@@ -420,6 +420,7 @@ class OverlayService : Service() {
         val wasAttached = panel.isAttachedToWindow
 
         panel.removeAllViews()
+        (readings.parent as? android.view.ViewGroup)?.removeView(readings)
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
