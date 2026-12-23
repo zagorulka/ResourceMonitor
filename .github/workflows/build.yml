@@ -41,7 +41,7 @@ jobs:
       - name: Calculate version
         run: |
           echo "VERSION_CODE=$((GITHUB_RUN_NUMBER + 2))" >> "$GITHUB_ENV"
-          echo "VERSION_NAME=0.3.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=1.0.0" >> "$GITHUB_ENV"
 
       - name: Build APK
         env:
