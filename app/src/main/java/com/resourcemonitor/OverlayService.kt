@@ -19,7 +19,6 @@ import android.view.MotionEvent
 import android.view.WindowManager
 import android.util.DisplayMetrics
 import android.widget.LinearLayout
-import android.widget.FrameLayout
 import android.widget.TextView
 import com.resourcemonitor.monitor.*
 import java.io.File
@@ -38,6 +37,8 @@ class OverlayService : Service() {
     private lateinit var readings: TextView
     private lateinit var pinButton: TextView
     private lateinit var controls: LinearLayout
+    private lateinit var controlsParams: WindowManager.LayoutParams
+
     private val hideControlsRunnable = Runnable {
         if (::controls.isInitialized) controls.visibility = View.GONE
     }
@@ -74,12 +75,70 @@ class OverlayService : Service() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
+    private fun getScreenMetrics(): DisplayMetrics {
+        return DisplayMetrics().also {
+            windowManager.defaultDisplay.getRealMetrics(it)
+        }
+    }
+
     private fun clampPosition(x: Int, y: Int): Pair<Int, Int> {
-        val metrics = DisplayMetrics()
-        windowManager.defaultDisplay.getRealMetrics(metrics)
+        val metrics = getScreenMetrics()
         val maxX = (metrics.widthPixels - panel.width).coerceAtLeast(0)
         val maxY = (metrics.heightPixels - panel.height).coerceAtLeast(0)
         return Pair(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+    }
+
+    private fun updateControlsPosition() {
+        if (!::controls.isInitialized ||
+            !controls.isAttachedToWindow ||
+            controls.visibility != View.VISIBLE ||
+            !panel.isAttachedToWindow
+        ) return
+
+        val metrics = getScreenMetrics()
+
+        controls.measure(
+            View.MeasureSpec.makeMeasureSpec(
+                metrics.widthPixels,
+                View.MeasureSpec.AT_MOST
+            ),
+            View.MeasureSpec.makeMeasureSpec(
+                metrics.heightPixels,
+                View.MeasureSpec.AT_MOST
+            )
+        )
+
+        val controlsWidth = controls.measuredWidth
+        val controlsHeight = controls.measuredHeight
+        val gap = dp(4)
+
+        val panelTop = params.y
+        val panelBottom = panelTop + panel.height
+
+        val spaceAbove = panelTop
+        val spaceBelow = metrics.heightPixels - panelBottom
+
+        val placeBelow = when {
+            spaceBelow >= controlsHeight + gap -> true
+            spaceAbove >= controlsHeight + gap -> false
+            else -> spaceBelow >= spaceAbove
+        }
+
+        val desiredX = params.x + (panel.width - controlsWidth) / 2
+        val maxX = (metrics.widthPixels - controlsWidth).coerceAtLeast(0)
+
+        val desiredY = if (placeBelow) {
+            panelBottom + gap
+        } else {
+            panelTop - controlsHeight - gap
+        }
+
+        val maxY = (metrics.heightPixels - controlsHeight).coerceAtLeast(0)
+
+        controlsParams.x = desiredX.coerceIn(0, maxX)
+        controlsParams.y = desiredY.coerceIn(0, maxY)
+
+        windowManager.updateViewLayout(controls, controlsParams)
     }
 
     override fun onCreate() {
@@ -238,7 +297,6 @@ class OverlayService : Service() {
     }
 
     private fun applyAppearance() {
-        val horizontal = OverlaySettings.isHorizontal(this)
         val size = 10
         val opacity = OverlaySettings.opacity(this).coerceIn(100, 255)
         val textColor = when (OverlaySettings.textColor(this)) {
@@ -254,10 +312,9 @@ class OverlayService : Service() {
         }
 
         readings.setTextColor(textColor)
-        readings.setSingleLine(horizontal)
+        readings.setSingleLine(OverlaySettings.isHorizontal(this))
         readings.setHorizontallyScrolling(false)
         readings.maxWidth = Int.MAX_VALUE
-
         readings.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_NONE)
         readings.textSize = size.toFloat()
 
@@ -294,6 +351,7 @@ class OverlayService : Service() {
     private fun showControls() {
         handler.removeCallbacks(hideControlsRunnable)
         controls.visibility = View.VISIBLE
+        updateControlsPosition()
         handler.postDelayed(hideControlsRunnable, 3500)
     }
 
@@ -304,6 +362,7 @@ class OverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(7), dp(4), dp(7), dp(4))
             minimumWidth = dp(86)
+            minimumHeight = dp(32)
             background = GradientDrawable().apply {
                 setColor(Color.argb(220, 25, 25, 30))
                 cornerRadius = dp(9).toFloat()
@@ -335,6 +394,16 @@ class OverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = dp(30)
             y = dp(150)
+        }
+
+        controlsParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
         }
 
         panel.setOnTouchListener { _, event ->
@@ -383,6 +452,7 @@ class OverlayService : Service() {
                                     params.x = pendingX
                                     params.y = pendingY
                                     windowManager.updateViewLayout(panel, params)
+                                    updateControlsPosition()
                                 }
                             }
                         }
@@ -404,14 +474,17 @@ class OverlayService : Service() {
 
         rebuildLayout()
         windowManager.addView(panel, params)
+        windowManager.addView(controls, controlsParams)
     }
 
     private fun rebuildLayout() {
         val wasAttached = panel.isAttachedToWindow
-        val horizontal = OverlaySettings.isHorizontal(this)
+
+        if (::controls.isInitialized && controls.isAttachedToWindow) {
+            windowManager.removeView(controls)
+        }
 
         panel.removeAllViews()
-        (readings.parent as? android.view.ViewGroup)?.removeView(readings)
 
         controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -423,37 +496,19 @@ class OverlayService : Service() {
 
         (pinButton.parent as? android.view.ViewGroup)?.removeView(pinButton)
         controls.addView(pinButton)
+
         controls.addView(createAction("⚙") {
             startActivity(
                 Intent(this, SettingsActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         })
+
         controls.addView(createAction("×") {
             stopSelf()
         })
 
-        val contentFrame = FrameLayout(this).apply {
-            minimumWidth = dp(86)
-            minimumHeight = dp(32)
-        }
-
-        readings.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.START
-        )
-
-        controls.layoutParams = FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.END
-        )
-
-        contentFrame.addView(readings)
-        contentFrame.addView(controls)
-        panel.addView(contentFrame)
-
+        panel.addView(readings)
         applyAppearance()
         panel.requestLayout()
 
@@ -462,6 +517,7 @@ class OverlayService : Service() {
             params.x = position.first
             params.y = position.second
             windowManager.updateViewLayout(panel, params)
+            windowManager.addView(controls, controlsParams)
         }
     }
 
@@ -470,6 +526,10 @@ class OverlayService : Service() {
         serviceDestroyed = true
         executor.shutdownNow()
         handler.removeCallbacksAndMessages(null)
+
+        if (::controls.isInitialized && controls.isAttachedToWindow) {
+            windowManager.removeView(controls)
+        }
 
         if (::panel.isInitialized && panel.isAttachedToWindow) {
             windowManager.removeView(panel)
