@@ -307,7 +307,7 @@ class OverlayService : Service() {
         panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (OverlaySettings.isLocked(this@OverlayService)) return@setOnTouchListener false
+                    if (OverlaySettings.isLocked(this@OverlayService)) return@setOnTouchListener true
                     isDragging = true
                     initialX = params.x
                     initialY = params.y
@@ -317,6 +317,10 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
+                    if (!isDragging || OverlaySettings.isLocked(this@OverlayService)) {
+                        isDragging = false
+                        return@setOnTouchListener true
+                    }
                     val position = clampPosition(
                         initialX + (event.rawX - initialTouchX).toInt(),
                         initialY + (event.rawY - initialTouchY).toInt()
@@ -328,7 +332,7 @@ class OverlayService : Service() {
                         framePending = true
                         panel.postOnAnimation {
                             framePending = false
-                            if (panel.isAttachedToWindow) {
+                            if (panel.isAttachedToWindow && isDragging && !OverlaySettings.isLocked(this@OverlayService)) {
                                 params.x = pendingX
                                 params.y = pendingY
                                 windowManager.updateViewLayout(panel, params)
