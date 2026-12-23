@@ -7,7 +7,6 @@ import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -18,7 +17,6 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.util.DisplayMetrics
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.resourcemonitor.monitor.*
@@ -28,14 +26,15 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class OverlayService : Service() {
-    companion object { const val ACTION_APPLY_SETTINGS = "com.resourcemonitor.APPLY_SETTINGS" }
-
+    companion object {
+        const val ACTION_APPLY_SETTINGS = "com.resourcemonitor.APPLY_SETTINGS"
+    }
 
     private lateinit var windowManager: WindowManager
     private lateinit var panel: LinearLayout
     private lateinit var params: WindowManager.LayoutParams
     private lateinit var readings: TextView
-    private lateinit var titleView: TextView
+    private lateinit var pinButton: TextView
 
     private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadScheduledExecutor()
@@ -43,10 +42,7 @@ class OverlayService : Service() {
     private val batteryMonitor by lazy { BatteryMonitor(this) }
     private val ramMonitor by lazy { RamMonitor(this) }
 
-    private data class Sensor(
-        val file: File,
-        val isCpu: Boolean
-    )
+    private data class Sensor(val file: File, val isCpu: Boolean)
 
     private data class MonitorData(
         val cpu: Float?,
@@ -63,6 +59,14 @@ class OverlayService : Service() {
     private var initialTouchX = 0f
     private var initialTouchY = 0f
 
+    private var pendingX = 0
+    private var pendingY = 0
+    private var framePending = false
+    @Volatile private var isDragging = false
+
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
     private fun clampPosition(x: Int, y: Int): Pair<Int, Int> {
         val metrics = DisplayMetrics()
         windowManager.defaultDisplay.getRealMetrics(metrics)
@@ -70,11 +74,6 @@ class OverlayService : Service() {
         val maxY = (metrics.heightPixels - panel.height).coerceAtLeast(0)
         return Pair(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
     }
-
-    private var pendingX = 0
-    private var pendingY = 0
-    private var framePending = false
-    @Volatile private var isDragging = false
 
     override fun onCreate() {
         super.onCreate()
@@ -91,14 +90,22 @@ class OverlayService : Service() {
                 TimeUnit.SECONDS
             )
         }
-
     }
 
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
         startId: Int
-    ): Int { if (intent?.action == ACTION_APPLY_SETTINGS) handler.post { if (::panel.isInitialized) applyAppearance() }; return START_STICKY }
+    ): Int {
+        if (intent?.action == ACTION_APPLY_SETTINGS) {
+            handler.post {
+                if (::panel.isInitialized) {
+                    rebuildLayout()
+                }
+            }
+        }
+        return START_STICKY
+    }
 
     private fun startMonitorNotification() {
         val channelId = "resource_monitor"
@@ -131,8 +138,7 @@ class OverlayService : Service() {
     }
 
     private fun discoverSensors() {
-        val zones = File("/sys/class/thermal").listFiles()
-            ?: return
+        val zones = File("/sys/class/thermal").listFiles() ?: return
 
         sensors = zones.mapNotNull { zone ->
             if (!zone.isDirectory ||
@@ -143,12 +149,10 @@ class OverlayService : Service() {
                 val name = File(zone, "type").readText().trim()
 
                 when {
-                    name.startsWith("cpu-") &&
-                        name.endsWith("-usr") ->
+                    name.startsWith("cpu-") && name.endsWith("-usr") ->
                         Sensor(File(zone, "temp"), true)
 
-                    name.startsWith("gpuss-") &&
-                        name.endsWith("-usr") ->
+                    name.startsWith("gpuss-") && name.endsWith("-usr") ->
                         Sensor(File(zone, "temp"), false)
 
                     else -> null
@@ -161,11 +165,8 @@ class OverlayService : Service() {
 
     private fun readTemperature(file: File): Float? {
         return try {
-            val raw = file.readText().trim().toFloatOrNull()
-                ?: return null
-
+            val raw = file.readText().trim().toFloatOrNull() ?: return null
             val value = if (raw >= 1000f) raw / 1000f else raw
-
             value.takeIf { it in -20f..150f }
         } catch (_: Exception) {
             null
@@ -202,15 +203,21 @@ class OverlayService : Service() {
 
             fun temp(value: Float?): String =
                 value?.let {
-                    String.format(Locale.US, "%.1f °C", it)
-                } ?: "Недоступно"
+                    String.format(Locale.US, "%.1f°C", it)
+                } ?: "--"
 
-            readings.text = """
-                CPU:     ${temp(data.cpu)}
-                GPU:     ${temp(data.gpu)}
-                Battery: ${temp(data.battery)}
-                RAM:     ${data.ram.usedMb} / ${data.ram.totalMb} MB
-            """.trimIndent()
+            val ram = "${data.ram.usedMb}/${data.ram.totalMb}MB"
+
+            readings.text = if (OverlaySettings.isHorizontal(this)) {
+                "CPU: ${temp(data.cpu)}   GPU: ${temp(data.gpu)}   " +
+                    "BAT: ${temp(data.battery)}   RAM: $ram"
+            } else {
+                "CPU: ${temp(data.cpu)}\n" +
+                    "GPU: ${temp(data.gpu)}\n" +
+                    "BAT: ${temp(data.battery)}\n" +
+                    "RAM: ${data.ram.usedMb} /\n" +
+                    "${data.ram.totalMb} MB"
+            }
         }
     }
 
@@ -228,13 +235,36 @@ class OverlayService : Service() {
             2 -> Color.rgb(10, 20, 55)
             else -> Color.rgb(25, 25, 30)
         }
-        if (::readings.isInitialized) {
-            readings.textSize = size
-            readings.setTextColor(textColor)
-        }
-        if (::titleView.isInitialized) titleView.setTextColor(textColor)
-        if (::panel.isInitialized) {
-            (panel.background as? GradientDrawable)?.setColor(Color.argb(opacity, Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor)))
+
+        readings.textSize = size
+        readings.setTextColor(textColor)
+        pinButton.setTextColor(textColor)
+
+        (panel.background as? GradientDrawable)?.setColor(
+            Color.argb(
+                opacity,
+                Color.red(backgroundColor),
+                Color.green(backgroundColor),
+                Color.blue(backgroundColor)
+            )
+        )
+    }
+
+    private fun createAction(
+        symbol: String,
+        action: () -> Unit
+    ): TextView {
+        return TextView(this).apply {
+            text = symbol
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, 0)
+            isClickable = true
+            isFocusable = false
+            setOnClickListener { action() }
+
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
     }
 
@@ -242,55 +272,38 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(16, 10, 16, 10)
+            setPadding(dp(7), dp(4), dp(7), dp(4))
             background = GradientDrawable().apply {
                 setColor(Color.argb(220, 25, 25, 30))
-                cornerRadius = 16f
-                setStroke(1, Color.GRAY)
+                cornerRadius = dp(9).toFloat()
+                setStroke(dp(1), Color.GRAY)
             }
         }
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        readings = TextView(this).apply {
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        titleView = TextView(this).apply {
-            text = "RESOURCE MONITOR"
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            typeface = Typeface.DEFAULT_BOLD
+        pinButton = createAction("📌") {
+            val newLocked = !OverlaySettings.isLocked(this)
+            OverlaySettings.setLocked(this, newLocked)
+            pinButton.alpha = if (newLocked) 1f else 0.55f
         }
 
-        val settings = Button(this).apply {
-            text = "⚙"
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { startActivity(Intent(this@OverlayService, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        val settings = createAction("⚙") {
+            startActivity(
+                Intent(this, SettingsActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
 
-        val close = Button(this).apply {
-            text = "×"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { stopSelf() }
+        val close = createAction("×") {
+            stopSelf()
         }
-
-        header.addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(settings, LinearLayout.LayoutParams(-2, -2))
-        header.addView(close, LinearLayout.LayoutParams(-2, -2))
-        panel.addView(header)
-
-        readings = TextView(this).apply {
-            textSize = 13f
-            typeface = Typeface.MONOSPACE
-            setTextColor(Color.WHITE)
-            setPadding(0, 6, 0, 0)
-        }
-
-        panel.addView(readings)
 
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -300,14 +313,18 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = 30
-            y = 150
+            x = dp(30)
+            y = dp(150)
         }
 
         panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (OverlaySettings.isLocked(this@OverlayService)) return@setOnTouchListener true
+                    if (OverlaySettings.isLocked(this)) {
+                        isDragging = false
+                        return@setOnTouchListener true
+                    }
+
                     isDragging = true
                     initialX = params.x
                     initialY = params.y
@@ -317,14 +334,16 @@ class OverlayService : Service() {
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (!isDragging || OverlaySettings.isLocked(this@OverlayService)) {
+                    if (!isDragging || OverlaySettings.isLocked(this)) {
                         isDragging = false
                         return@setOnTouchListener true
                     }
+
                     val position = clampPosition(
                         initialX + (event.rawX - initialTouchX).toInt(),
                         initialY + (event.rawY - initialTouchY).toInt()
                     )
+
                     pendingX = position.first
                     pendingY = position.second
 
@@ -332,7 +351,10 @@ class OverlayService : Service() {
                         framePending = true
                         panel.postOnAnimation {
                             framePending = false
-                            if (panel.isAttachedToWindow && isDragging && !OverlaySettings.isLocked(this@OverlayService)) {
+                            if (panel.isAttachedToWindow &&
+                                isDragging &&
+                                !OverlaySettings.isLocked(this)
+                            ) {
                                 params.x = pendingX
                                 params.y = pendingY
                                 windowManager.updateViewLayout(panel, params)
@@ -351,8 +373,69 @@ class OverlayService : Service() {
             }
         }
 
-        applyAppearance()
+        rebuildLayout()
         windowManager.addView(panel, params)
+    }
+
+    private fun rebuildLayout() {
+        val horizontal = OverlaySettings.isHorizontal(this)
+
+        val wasAttached = panel.isAttachedToWindow
+        if (wasAttached) {
+            windowManager.removeView(panel)
+        }
+
+        panel.removeAllViews()
+        panel.orientation =
+            if (horizontal) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        pinButton.alpha =
+            if (OverlaySettings.isLocked(this)) 1f else 0.55f
+
+        controls.addView(pinButton)
+        controls.addView(
+            createAction("⚙") {
+                startActivity(
+                    Intent(this, SettingsActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        )
+        controls.addView(
+            createAction("×") {
+                stopSelf()
+            }
+        )
+
+        if (horizontal) {
+            panel.addView(
+                readings,
+                LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            )
+            panel.addView(controls)
+        } else {
+            controls.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            panel.addView(controls)
+            panel.addView(readings)
+        }
+
+        applyAppearance()
+
+        if (wasAttached) {
+            val position = clampPosition(params.x, params.y)
+            params.x = position.first
+            params.y = position.second
+            windowManager.addView(panel, params)
+        }
     }
 
     override fun onDestroy() {

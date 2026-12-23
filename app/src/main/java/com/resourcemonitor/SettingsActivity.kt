@@ -2,8 +2,6 @@ package com.resourcemonitor
 
 import android.app.Activity
 import android.os.Bundle
-import android.graphics.Color
-import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -19,6 +17,7 @@ class SettingsActivity : Activity() {
     private var textColor = 0
     private var backgroundColor = 0
     private var locked = false
+    private var horizontal = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -28,6 +27,7 @@ class SettingsActivity : Activity() {
         textColor = OverlaySettings.textColor(this)
         backgroundColor = OverlaySettings.backgroundColor(this)
         locked = OverlaySettings.isLocked(this)
+        horizontal = OverlaySettings.isHorizontal(this)
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -41,6 +41,23 @@ class SettingsActivity : Activity() {
                 setPadding(0, 16, 0, 8)
             })
         }
+
+        label("Расположение оверлея")
+
+        val orientationGroup = RadioGroup(this)
+        orientationGroup.addView(RadioButton(this).apply {
+            text = "Вертикальное"
+            id = 1
+        })
+        orientationGroup.addView(RadioButton(this).apply {
+            text = "Горизонтальное"
+            id = 2
+        })
+        orientationGroup.check(if (horizontal) 2 else 1)
+        orientationGroup.setOnCheckedChangeListener { _, id ->
+            horizontal = id == 2
+        }
+        layout.addView(orientationGroup)
 
         label("Размер текста: $textSize")
 
@@ -74,8 +91,7 @@ class SettingsActivity : Activity() {
 
         label("Цвет текста")
         val textGroup = RadioGroup(this)
-        val textColors = listOf("Белый", "Зелёный", "Голубой", "Жёлтый")
-        textColors.forEachIndexed { index, name ->
+        listOf("Белый", "Зелёный", "Голубой", "Жёлтый").forEachIndexed { index, name ->
             textGroup.addView(RadioButton(this).apply {
                 text = name
                 id = index + 1
@@ -113,11 +129,12 @@ class SettingsActivity : Activity() {
             setOnClickListener {
                 OverlaySettings.save(
                     this@SettingsActivity,
-                    this@SettingsActivity.textSize,
+                    textSize,
                     opacity,
                     textColor,
                     backgroundColor,
-                                        locked,
+                    locked,
+                    horizontal
                 )
                 startService(
                     Intent(this@SettingsActivity, OverlayService::class.java)
