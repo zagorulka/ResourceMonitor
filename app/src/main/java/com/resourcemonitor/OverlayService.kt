@@ -62,6 +62,7 @@ class OverlayService : Service() {
     private var pendingX = 0
     private var pendingY = 0
     private var framePending = false
+    private var isDragging = false
 
     override fun onCreate() {
         super.onCreate()
@@ -185,7 +186,7 @@ class OverlayService : Service() {
         }
 
         handler.post {
-            if (!::readings.isInitialized || serviceDestroyed) return@post
+            if (!::readings.isInitialized || serviceDestroyed || isDragging) return@post
 
             fun temp(value: Float?): String =
                 value?.let {
@@ -262,6 +263,7 @@ class OverlayService : Service() {
         panel.setOnTouchListener { _, event ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    isDragging = true
                     initialX = params.x
                     initialY = params.y
                     initialTouchX = event.rawX
@@ -286,6 +288,11 @@ class OverlayService : Service() {
                             }
                         }
                     }
+                    true
+                }
+
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isDragging = false
                     true
                 }
 
