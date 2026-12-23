@@ -7,12 +7,27 @@ android {
     namespace = "com.resourcemonitor"
     compileSdk = 35
 
+    signingConfigs {
+        create("release") {
+            storeFile = file("release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KEY_ALIAS")
+            keyPassword = System.getenv("KEY_PASSWORD")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.resourcemonitor"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.2.0"
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     compileOptions {
