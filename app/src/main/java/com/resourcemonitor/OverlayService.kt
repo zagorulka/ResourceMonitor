@@ -268,7 +268,7 @@ class OverlayService : Service() {
         val notification = Notification.Builder(this, channelId)
             .setContentTitle("Resource Monitor")
             .setContentText("Плавающий монитор работает")
-            .setSmallIcon(com.resourcemonitor.R.drawable.ic_launcher_foreground)
+            .setSmallIcon(com.resourcemonitor.R.drawable.ic_notification)
             .build()
 
         if (Build.VERSION.SDK_INT >= 34) {

@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.graphics.drawable.Icon
 
 class OverlayTileService : TileService() {
 
@@ -47,6 +48,7 @@ class OverlayTileService : TileService() {
             } else {
                 Tile.STATE_INACTIVE
             }
+            it.icon = Icon.createWithResource(this, R.drawable.ic_quick_settings)
             it.label = "Resource Monitor"
             it.updateTile()
         }
